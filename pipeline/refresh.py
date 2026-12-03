@@ -482,6 +482,10 @@ def cmd_portal(args):
         out["as_of"] = {"days_done": max(done, 0), "days_in_month": dim}
         if done < 10:    # a month with a few days of data would make the projection meaningless: hold it back
             print(f"{last} has {done} days of data; holding it back until it has 10.")
+            if done >= 1:
+                # keep the month so far, so the page can show it as month-to-date without projecting from a few days
+                out["partial"] = {"month": last, "days_done": done, "days_in_month": dim,
+                                  "data": {seg: {k: out[seg][k][-1] for k in out[seg]} for seg in SEG_ORDER if seg in out}}
             for seg in SEG_ORDER:
                 if seg in out:
                     for k in out[seg]:

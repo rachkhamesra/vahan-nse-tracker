@@ -50,3 +50,11 @@ found are listed as "not disclosed" rather than estimated.
 (run by the GitHub workflow with the dispatches): total dispatches including exports for Hero, TVS (two-wheelers), Bajaj,
 Royal Enfield, Hyundai and Mahindra utility vehicles, and monthly production for Maruti Suzuki. Mahindra months where the
 filing gives total auto sales instead of utility vehicles are left empty.
+
+## The month in progress
+
+When the current month has fewer than 10 days of data it is not added to the main series, because a few days of
+registrations would make any projection meaningless (the first days of a month run well above the monthly average).
+It is written to `data/registrations.json` as `partial` instead, and the page shows it as "so far" (a month-to-date bar,
+a KPI tile, a December marker) with no year-on-year figure. From day 10 it joins the main series and the page projects it.
+A month that is complete is shown as actual, with no "projected" labels.

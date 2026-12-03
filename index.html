@@ -40,7 +40,7 @@ output{font:600 12px var(--fd);color:var(--fg);letter-spacing:0;text-transform:n
 .seg button,.reset{min-height:34px;touch-action:manipulation}
 select{min-height:34px}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:0}
 .kpi .l{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi .v{font:600 19px/1.15 var(--fd);font-variant-numeric:tabular-nums}
@@ -94,7 +94,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <div class="f">Segment<div class="seg" id="segBtns"></div></div>
   <div class="f">Company<span style="display:flex;gap:4px"><select id="oemSel"></select><button type="button" class="reset" id="rst" hidden>Show all</button></span></div>
   <div class="f">Data<span style="display:flex;gap:6px;align-items:center"><span id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#898781;display:inline-block"></span><button type="button" class="reset" id="liveBtn">Reload data</button></span></div>
-  <div class="f">Rest-of-month pace vs MTD<span><input type="range" id="pace" min="40" max="130" value="80"><output id="paceO"></output></span></div>
+  <div class="f" id="paceBox">Rest-of-month pace vs MTD<span><input type="range" id="pace" min="40" max="130" value="80"><output id="paceO"></output></span></div>
  </div>
  <div class="kpis" id="kpis"></div>
  <div class="cav" id="cav"></div>
@@ -175,7 +175,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
-let DATA,AS_OF,DISP,DM,M,CAP=null,OUTP=null,STATUS=null,DSTAT=null,FETCHED="",BUILT="",reloadMsg="";
+let DATA,AS_OF,DISP,DM,M,PARTIAL=null,CAP=null,OUTP=null,STATUS=null,DSTAT=null,FETCHED="",BUILT="",reloadMsg="";
 const SEGS={"2W":"Two-wheelers","E2W":"Electric 2W","CAR":"Cars","CV":"Commercial","3W":"Three-wheelers"};
 let MTD_DAYS,NOVD,N0,LY,LM,liveBusy=false;
 function epoch(){MTD_DAYS=AS_OF.days_done;NOVD=AS_OF.days_in_month;N0=M.length-1;[LY,LM]=M[N0].split("-").map(Number)}
@@ -204,6 +204,10 @@ const EXPORTS={
  "3W":"Bajaj <b>36%</b> of three-wheeler dispatches, Mahindra roughly <b>5%</b>. TVS three-wheelers are excluded because its releases do not state them consistently"
 };
 
+const INPROG=()=>MTD_DAYS<NOVD;
+const PNAME=()=>st.oem==="All"?"T":st.oem;
+const partVal=()=>PARTIAL&&PARTIAL.data[st.seg]&&PARTIAL.data[st.seg][PNAME()]!=null?PARTIAL.data[st.seg][PNAME()]:null;
+const partLabel=()=>{const [y,m]=PARTIAL.month.split("-");return MN[m-1]+" "+y.slice(2)};
 function series(){const s=DATA[st.seg];return st.oem==="All"?s.T:s[st.oem]}
 function ctl(){return{pace:+$("pace").value/100,gro:+$("gro").value/100,open:+$("open").value,nd:+$("nd").value/100,thr:+$("thr").value/100}}
 function proj(arr){const c=ctl(),mtd=arr[N0];return mtd+(NOVD-MTD_DAYS)*(mtd/MTD_DAYS)*c.pace}
@@ -243,6 +247,7 @@ const fade=(name,hex)=>(st.oem==="All"||st.oem===name)?hex:hex+"55";
 function render(){
   theme();
   const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";$("groO").textContent=pct(c.gro*100,0);$("openO").textContent=c.open+" days";$("ndO").textContent=pct(c.nd*100,0);$("thrO").textContent="±"+Math.round(c.thr*100)+"%";
+  $("paceBox").hidden=!INPROG();
   $("m1").setAttribute("aria-pressed",st.c3==="v");$("m2").setAttribute("aria-pressed",st.c3==="s");
   $("asof").textContent="All-India · registrations from the official VAHAN dashboard · dispatches from NSE filings";freshness();
   const raw=series(),a=full(raw),label=st.oem==="All"?SEGS[st.seg]:st.oem+" ("+SEGU[st.seg]+")";
@@ -260,12 +265,12 @@ function kpis(a,raw,c){
   const r12=k=>{let s=0;for(let j=0;j<12;j++)s+=a[k-j];return s};const r12y=r12(N)/r12(N-12)-1;
   const decLy=a[ix(LY-1,12)],decNow=decLy*(1+c.gro);
   $("kpis").innerHTML=[
-   [mlab(N)+(MTD_DAYS<NOVD?" projected":""),fmt(pj),`<span class="${cls(pj/ly1-1)}">${pct((pj/ly1-1)*100)}</span> YoY · MTD ${fmt(mtd)}`],
+   [mlab(N)+(MTD_DAYS<NOVD?" projected":""),fmt(pj),`<span class="${cls(pj/ly1-1)}">${pct((pj/ly1-1)*100)}</span> YoY · ${MTD_DAYS<NOVD?"MTD "+fmt(mtd):"full month"}`],
    ["Last two months combined",fmt(festNow),`<span class="${cls(fy)}">${pct(fy*100)}</span> vs ${fmt(festLy)} a year ago`],
    ["3-month trailing YoY",pct(w3*100),"smooths the Diwali shift"],
    ["Rolling 12 months",fmt(r12(N)),`<span class="${cls(r12y)}">${pct(r12y*100)}</span> YoY`],
    ["Dec-"+String(LY).slice(2)+" at "+pct(c.gro*100,0),fmt(decNow),`Dec-${String(LY-1).slice(2)} base ${fmt(decLy)}`]
-  ].map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="d">${k[2]}</div></div>`).join("");
+  ].concat(partVal()!=null?[[partLabel()+" so far",fmt(partVal()),`${PARTIAL.days_done} of ${PARTIAL.days_in_month} days · no projection before day 10`]]:[]).map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="d">${k[2]}</div></div>`).join("");
 }
 
 // 1. seasonality: indexed to each year's own average, plus the festive window
@@ -273,13 +278,13 @@ function chart1(a){
   const yrs=[LY-2,LY-1,LY],cols={[LY-2]:"#b9b8b0",[LY-1]:"#2a78d6",[LY]:"#eb6834"};
   const mean=y=>{let s=0;for(let m=1;m<=LM;m++)s+=a[ix(y,m)];return s/LM};
   const dev=y=>MN.map((_,m)=>{const k=ix(y,m+1);return k<0||k>=a.length?null:(a[k]/mean(y)-1)*100});
-  legend("lg1",yrs.map(y=>[String(y)+(y===LY?" (latest month projected, lighter bar)":""),cols[y]]));
-  mk("a1",{type:"bar",data:{labels:MN,datasets:yrs.map(y=>({label:String(y),data:dev(y),backgroundColor:dev(y).map((_,i)=>y===LY&&i===LM-1?cols[y]+"88":cols[y]),borderRadius:2,maxBarThickness:14}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>x.parsed.y==null?null:` ${x.dataset.label}: ${pct(x.parsed.y,0)}`}}},scales:{x:axx(),y:ax({ticks:{color:T.t,maxTicksLimit:7,callback:v=>(v>0?"+":"")+v+"%"}})}},plugins:[zeroLine]});
+  legend("lg1",yrs.map(y=>[String(y)+(y===LY&&INPROG()?" (latest month projected, lighter bar)":""),cols[y]]));
+  mk("a1",{type:"bar",data:{labels:MN,datasets:yrs.map(y=>({label:String(y),data:dev(y),backgroundColor:dev(y).map((_,i)=>y===LY&&i===LM-1&&INPROG()?cols[y]+"88":cols[y]),borderRadius:2,maxBarThickness:14}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>x.parsed.y==null?null:` ${x.dataset.label}: ${pct(x.parsed.y,0)}`}}},scales:{x:axx(),y:ax({ticks:{color:T.t,maxTicksLimit:7,callback:v=>(v>0?"+":"")+v+"%"}})}},plugins:[zeroLine]});
   const Y=[];for(let y=LY-4;y<=LY;y++)if(ix(y,11)>=0)Y.push(y);
   const oct=Y.map(y=>a[ix(y,10)]),nov=Y.map(y=>a[ix(y,11)]),tot=oct.map((v,i)=>v+nov[i]),yo=tot.map((v,i)=>i===0?null:(v/tot[i-1]-1)*100);
-  legend("lg1b",[["October","#1baf7a"],["November"+" (latest year projected)","#eda100"]]);
+  legend("lg1b",[["October","#1baf7a"],["November"+(INPROG()?" (latest year projected)":""),"#eda100"]]);
   const lab={id:"lab",afterDatasetsDraw(ch){const c=ch.ctx,m=ch.getDatasetMeta(1);c.save();c.textAlign="center";m.data.forEach((b,i)=>{c.fillStyle=T.fg;c.font="600 12px Inter, sans-serif";c.fillText(fmt(tot[i]),b.x,b.y-26);pill(c,yo[i]==null?"base year":pct(yo[i],0)+" YoY",b.x,b.y-6,yo[i]==null?"#898781":yo[i]>=0?POS:NEG)});c.restore()}};
-  mk("a2",{type:"bar",data:{labels:Y.map(String),datasets:[{label:"October",data:oct,backgroundColor:"#1baf7a",maxBarThickness:70},{label:"November",data:nov,backgroundColor:nov.map((_,i)=>i===nov.length-1?"#eda10099":"#eda100"),maxBarThickness:70}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:14}},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>` ${x.dataset.label}: ${fl(x.parsed.y)}`}}},scales:{x:Object.assign({stacked:true},axx()),y:ax({stacked:true,suggestedMax:Math.max(...tot)*1.18,ticks:{color:T.t,maxTicksLimit:6,callback:v=>fmt(v)}})}},plugins:[lab]});
+  mk("a2",{type:"bar",data:{labels:Y.map(String),datasets:[{label:"October",data:oct,backgroundColor:"#1baf7a",maxBarThickness:70},{label:"November",data:nov,backgroundColor:nov.map((_,i)=>i===nov.length-1&&INPROG()?"#eda10099":"#eda100"),maxBarThickness:70}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:14}},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>` ${x.dataset.label}: ${fl(x.parsed.y)}`}}},scales:{x:Object.assign({stacked:true},axx()),y:ax({stacked:true,suggestedMax:Math.max(...tot)*1.18,ticks:{color:T.t,maxTicksLimit:6,callback:v=>fmt(v)}})}},plugins:[lab]});
   const N=a.length-1,fy=(a[N-1]+a[N])/(a[N-13]+a[N-12])-1;
   $("r1").innerHTML=`Oct+Nov combined is <b>${fmt(a[N-1]+a[N])}</b>, <b>${pct(fy*100)}</b> on last year. Diwali moved from 20 Oct (2025) to 8 Nov (2026), so single months mislead and the combined window is the fair read.`;
 }
@@ -287,16 +292,20 @@ function chart1(a){
 // 2. registrations per month and trailing YoY, 24 months
 function chart2(a){
   const K=24,N=a.length-1,idx=[];for(let k=N-K+1;k<=N;k++)idx.push(k);
-  const L=idx.map(k=>mlab(k)+(k===N&&MTD_DAYS<NOVD?"e":""));
+  const L=idx.map(k=>mlab(k)+(k===N&&INPROG()?"e":""));
   const y3=idx.map(k=>((a[k]+a[k-1]+a[k-2])/(a[k-12]+a[k-13]+a[k-14])-1)*100);
   const sc=v=>v>=0?POS:NEG;
-  legend("lg2",[["Earlier years","#2a78d6"],[String(LY),"#eb6834"],["Latest month projected","#eb683499"]]);
-  const inside={id:"inside",afterDatasetsDraw(ch){const c=ch.ctx;ch.getDatasetMeta(0).data.forEach((b,k)=>{if(b.height<44)return;c.save();c.translate(b.x,b.y+5);c.rotate(-Math.PI/2);c.textAlign="right";c.textBaseline="middle";c.fillStyle="#fff";c.font="500 10.5px Inter, sans-serif";c.fillText(fmt(a[idx[k]]),0,0);c.restore()})}};
-  mk("b1",{type:"bar",data:{labels:L,datasets:[{data:idx.map(k=>a[k]),backgroundColor:idx.map(k=>k===N?"#eb683499":M[k].startsWith(String(LY))?"#eb6834":"#2a78d6"),borderRadius:3,maxBarThickness:30}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{title:x=>L[x[0].dataIndex],label:x=>" "+fl(x.parsed.y)}}},scales:{x:{grid:{display:false},ticks:{display:false}},y:ax({afterFit:fit(56),ticks:{color:T.t,maxTicksLimit:6,callback:v=>fmt(v)}})}},plugins:[inside]});
-  const pl={id:"pl",afterDatasetsDraw(ch){const c=ch.ctx;ch.getDatasetMeta(0).data.forEach((p,k)=>pill(c,pct(y3[k],0),p.x,p.y-8,sc(y3[k])))}};
-  const lo=Math.min(-20,Math.floor(Math.min(...y3)/20)*20-20),hi=Math.ceil((Math.max(...y3)+14)/20)*20;
-  mk("b2",{type:"line",data:{labels:L,datasets:[{data:y3,borderColor:y3.map(sc),segment:{borderColor:s=>sc(y3[s.p1DataIndex])},pointBackgroundColor:y3.map(sc),pointBorderColor:y3.map(sc),borderWidth:2.6,pointRadius:4,tension:0}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:22}},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>" "+pct(x.parsed.y)}}},scales:{x:axr(),y:ax({min:lo,max:hi,afterFit:fit(56),ticks:{color:T.t,stepSize:20,callback:v=>v+"%"}})}},plugins:[zeroLine,pl]});
-  $("r2").innerHTML=`3-month trailing YoY is <b>${pct(y3[y3.length-1],0)}</b> now, from <b>${pct(y3[y3.length-4],0)}</b> three months ago. The line is teal above zero and red below.`;
+  const vals=idx.map(k=>a[k]),pv=partVal();
+  if(pv!=null){vals.shift();L.shift();y3.shift();idx.shift();vals.push(pv);L.push(partLabel()+" so far");y3.push(null);idx.push(-1)}
+  const np=idx.length-1,hasP=pv!=null;
+  legend("lg2",[["Earlier years","#2a78d6"],[String(LY),"#eb6834"]].concat(INPROG()?[["Latest month projected","#eb683499"]]:[]).concat(hasP?[[`${partLabel()}: ${PARTIAL.days_done} of ${PARTIAL.days_in_month} days, month to date`,"#eb683455"]]:[]));
+  const inside={id:"inside",afterDatasetsDraw(ch){const c=ch.ctx;ch.getDatasetMeta(0).data.forEach((b,k)=>{if(b.height<44){if(hasP&&k===np){c.save();c.fillStyle=T.fg;c.font="600 10.5px Inter, sans-serif";c.textAlign="center";c.fillText(fmt(vals[k]),b.x,b.y-4);c.restore()}return}c.save();c.translate(b.x,b.y+5);c.rotate(-Math.PI/2);c.textAlign="right";c.textBaseline="middle";c.fillStyle="#fff";c.font="500 10.5px Inter, sans-serif";c.fillText(fmt(vals[k]),0,0);c.restore()})}};
+  const colr=k=>hasP&&k===np?"#eb683455":idx[k]===N&&INPROG()?"#eb683499":M[idx[k]].startsWith(String(LY))?"#eb6834":"#2a78d6";
+  mk("b1",{type:"bar",data:{labels:L,datasets:[{data:vals,backgroundColor:vals.map((_,k)=>colr(k)),borderRadius:3,maxBarThickness:30}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{title:x=>L[x[0].dataIndex],label:x=>hasP&&x.dataIndex===np?` ${fl(x.parsed.y)} so far (${PARTIAL.days_done} of ${PARTIAL.days_in_month} days)`:" "+fl(x.parsed.y)}}},scales:{x:{grid:{display:false},ticks:{display:false}},y:ax({afterFit:fit(56),ticks:{color:T.t,maxTicksLimit:6,callback:v=>fmt(v)}})}},plugins:[inside]});
+  const pl={id:"pl",afterDatasetsDraw(ch){const c=ch.ctx;ch.getDatasetMeta(0).data.forEach((p,k)=>{if(y3[k]!=null)pill(c,pct(y3[k],0),p.x,p.y-8,sc(y3[k]))})}};
+  const nn=y3.filter(v=>v!=null),lo=Math.min(-20,Math.floor(Math.min(...nn)/20)*20-20),hi=Math.ceil((Math.max(...nn)+14)/20)*20;
+  mk("b2",{type:"line",data:{labels:L,datasets:[{data:y3,borderColor:y3.map(sc),segment:{borderColor:s=>sc(y3[s.p1DataIndex])},pointBackgroundColor:y3.map(sc),pointBorderColor:y3.map(sc),borderWidth:2.6,pointRadius:4,tension:0,spanGaps:false}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:22}},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>x.parsed.y==null?"":" "+pct(x.parsed.y)}}},scales:{x:axr(),y:ax({min:lo,max:hi,afterFit:fit(56),ticks:{color:T.t,stepSize:20,callback:v=>v+"%"}})}},plugins:[zeroLine,pl]});
+  $("r2").innerHTML=`3-month trailing YoY is <b>${pct(nn[nn.length-1],0)}</b> now, from <b>${pct(nn[nn.length-4],0)}</b> three months ago. The line is teal above zero and red below.${hasP?` The last bar is ${partLabel()} so far (${PARTIAL.days_done} of ${PARTIAL.days_in_month} days). It is not projected, and it has no year-on-year figure, until the month has 10 days of data.`:""}`;
 }
 
 // 3. rolling 12 months by company, stacked bars, last 24 months
@@ -326,7 +335,10 @@ function chart4(a,c){
   const vals=[...decs,null,...sc.map(s=>s.v)],yy=[...yo,null,...sc.map(s=>s.y)];
   const L=[...dY.map(y=>"Dec "+String(y).slice(2)),"","Bear","Base","Bull"];
   const bg=[...decs.map((_,i)=>i===decs.length-1?"#2a78d6":i===decs.length-2?"#898781":"#b9b8b0"),"transparent","#eb683499","#eb6834","#eb683499"];
-  const lab={id:"lab",afterDatasetsDraw(ch){const cx=ch.ctx;ch.getDatasetMeta(0).data.forEach((b,i)=>{if(vals[i]==null)return;cx.save();cx.textAlign="center";cx.fillStyle=T.fg;cx.font="600 12px Inter, sans-serif";cx.fillText(fmt(vals[i]),b.x,b.y-28);pill(cx,yy[i]==null?"base year":pct(yy[i],0)+" YoY",b.x,b.y-6,yy[i]==null?"#898781":yy[i]>=0?POS:NEG);cx.restore()})}};
+  // December of the current year, if it has started: shown as it stands, never projected from a few days
+  const pv=PARTIAL&&PARTIAL.month===`${LY}-12`?partVal():null,pidx=pv!=null?vals.length+1:-1;
+  if(pv!=null){vals.push(null,pv);yy.push(null,null);L.push("","Dec "+String(LY).slice(2)+" so far");bg.push("transparent","#2a78d666")}
+  const lab={id:"lab",afterDatasetsDraw(ch){const cx=ch.ctx;ch.getDatasetMeta(0).data.forEach((b,i)=>{if(vals[i]==null)return;cx.save();cx.textAlign="center";cx.fillStyle=T.fg;cx.font="600 12px Inter, sans-serif";cx.fillText(fmt(vals[i]),b.x,b.y-28);pill(cx,i===pidx?`${PARTIAL.days_done} of ${PARTIAL.days_in_month} days`:yy[i]==null?"base year":pct(yy[i],0)+" YoY",b.x,b.y-6,i===pidx||yy[i]==null?"#898781":yy[i]>=0?POS:NEG);cx.restore()})}};
   const ref={id:"ref",afterDatasetsDraw(ch){const y=ch.scales.y.getPixelForValue(base),ar=ch.chartArea,cx=ch.ctx;cx.save();cx.setLineDash([4,4]);cx.strokeStyle="#2a78d6";cx.lineWidth=1;cx.beginPath();cx.moveTo(ar.left,y);cx.lineTo(ar.right,y);cx.stroke();cx.setLineDash([]);cx.fillStyle="#2a78d6";cx.font="500 11px Inter, sans-serif";cx.textAlign="left";cx.textAlign="center";cx.fillText("Dec-"+String(LY-1).slice(2)+" base "+fmt(base),ch.scales.x.getPixelForValue(decs.length),y-5);cx.restore()}};
   mk("d",{type:"bar",data:{labels:L,datasets:[{data:vals,backgroundColor:bg,borderRadius:3,maxBarThickness:64}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:8}},plugins:{legend:{display:false},tooltip:{filter:x=>x.parsed.y!=null,callbacks:{label:x=>" "+fl(x.parsed.y),afterLabel:x=>yy[x.dataIndex]==null?"":" YoY "+pct(yy[x.dataIndex])}}},scales:{x:axx({autoSkip:false}),y:ax({beginAtZero:true,suggestedMax:Math.max(...vals.filter(v=>v))*1.28,ticks:{color:T.t,maxTicksLimit:6,callback:v=>fmt(v)}})}},plugins:[ref,lab]});
   const N=a.length-1,fest=a[N-1]+a[N],rat=decs.map((v,i)=>v/(a[ix(dY[i],10)]+a[ix(dY[i],11)]));
@@ -473,7 +485,7 @@ function compare(){
   const N=A.N,x=(v,f)=>v==null?"n/a":f(v);
   const ratio=(a,b)=>b?(a/b).toFixed(2)+"x":"n/a",dp=(a,b)=>(a-b>=0?"+":"")+(a-b).toFixed(1)+" pts";
   const rows=[
-   [mlab(N)+" registrations (latest month, projected)",fmt(A.vol),fmt(B.vol),ratio(A.vol,B.vol)],
+   [mlab(N)+" registrations"+(INPROG()?" (latest month, projected)":""),fmt(A.vol),fmt(B.vol),ratio(A.vol,B.vol)],
    ["YoY, latest month",pct(A.yoy),pct(B.yoy),dp(A.yoy,B.yoy)],
    ["3-month trailing YoY",pct(A.y3),pct(B.y3),dp(A.y3,B.y3)],
    ["Rolling 12-month registrations",fmt(A.r12),fmt(B.r12),ratio(A.r12,B.r12)],
@@ -488,7 +500,7 @@ function compare(){
   const lbl=I=>`<i style="background:${I.col}"></i>${SEGS[I.sg]} · ${I.name}`;
   $("cmpTbl").innerHTML=`<table><thead><tr><th></th><th>${lbl(A)}</th><th>${lbl(B)}</th><th>A vs B</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="d">${r[3]}</td></tr>`).join("")}</tbody></table>`;
   const K=24,idx=[];for(let k=N-K+1;k<=N;k++)idx.push(k);const L=idx.map(k=>mlab(k)+(k===N&&MTD_DAYS<NOVD?"e":""));
-  const ds=[A,B].map((I,j)=>({label:I.name+(A.name===B.name?" ("+SEGS[I.sg]+")":""),data:idx.map(k=>I.s[k]),backgroundColor:idx.map(k=>k===N?I.col+"99":I.col),borderRadius:2,categoryPercentage:.85,barPercentage:.95}));
+  const ds=[A,B].map((I,j)=>({label:I.name+(A.name===B.name?" ("+SEGS[I.sg]+")":""),data:idx.map(k=>I.s[k]),backgroundColor:idx.map(k=>k===N&&INPROG()?I.col+"99":I.col),borderRadius:2,categoryPercentage:.85,barPercentage:.95}));
   mk("x1",{type:"bar",data:{labels:L,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:true,position:"top",labels:{boxWidth:10,color:T.t}},tooltip:{callbacks:{title:q=>L[q[0].dataIndex],label:q=>{const I=q.datasetIndex?B:A,k=idx[q.dataIndex];return ` ${q.dataset.label}: ${fl(q.parsed.y)}  (${I.share[k].toFixed(1)}% share)`}}}},scales:{x:axr(),y:ax({ticks:{color:T.t,maxTicksLimit:7,callback:v=>fmt(v)}})}}});
   const mon=cmp.mode==="m",ser=I=>idx.map(k=>mon?I.share[k]:I.sh12[k]);
   $("x2t").textContent=mon?"Market share by month, last 24 months":"Market share, rolling 12 months, last 24 months";
@@ -509,7 +521,7 @@ async function loadData(){
   const [r,d,cap,outp,stat,dstat]=await Promise.all([fetch("data/registrations.json"+q).then(x=>{if(!x.ok)throw new Error("registrations "+x.status);return x.json()}),fetch("data/dispatch.json"+q).then(x=>{if(!x.ok)throw new Error("dispatch "+x.status);return x.json()}),opt("data/capacity.json"),opt("data/output.json"),opt("data/status.json"),opt("data/dispatch_status.json")]);
   CAP=cap;OUTP=outp;STATUS=stat;DSTAT=dstat;
   AS_OF=r.as_of;FETCHED=r.fetched||"";BUILT=r.built||"";
-  const {as_of,fetched,built,...rest}=r;DATA=rest;M=DATA.months;DISP=d.DISP;DM=d.months;epoch();
+  const {as_of,fetched,built,partial,...rest}=r;DATA=rest;PARTIAL=partial||null;M=DATA.months;DISP=d.DISP;DM=d.months;epoch();
 }
 
 // Freshness: when the registrations were last pulled, how far the data runs, and whether the update has stalled.
@@ -529,6 +541,7 @@ function freshness(){
   if(STATUS&&STATUS.runs&&STATUS.runs.length>2&&AS_OF.days_done<NOVD){const rs=STATUS.runs,last=rs[rs.length-1];let k=rs.length-1;while(k>0&&rs[k-1].month===last.month&&rs[k-1].two_wheelers_mtd===last.two_wheelers_mtd)k--;const span=(new Date(last.at)-new Date(rs[k].at))/36e5;
     if(span>30)reg+=`<div><span class="warn">The month-to-date numbers have not changed since ${fdt(new Date(rs[k].at))} IST. The source may have stopped updating.</span></div>`}
   let dsp="";
+  if(PARTIAL)reg+=`<div><span class="dt" style="background:#eda100"></span><b>${MN[+PARTIAL.month.slice(5)-1]} ${PARTIAL.month.slice(0,4)}</b> · ${PARTIAL.days_done} of ${PARTIAL.days_in_month} days so far, shown as month to date. It joins the projections once it has 10 days.</div>`;
   const dm=DM&&DM.length?DM[DM.length-1]:null;
   if(dm){const [y,mo]=dm.split("-"),chk=DSTAT&&DSTAT.checked?new Date(DSTAT.checked):null;dsp=`<div><span class="dt" style="background:#1baf7a"></span><b>Dispatches</b> · NSE sales filings through <b>${MN[mo-1]} ${y}</b> · ${chk?"checked "+ago(Date.now()-chk.getTime()):"checked daily"}; a month's filings land on the 1st to 3rd of the next month</div>`}
   $("fresh").innerHTML=reg+dsp+`<div>Registrations update about 08:00 and 20:30 IST · <a href="#history" onclick="document.getElementById('history').open=true">update history</a>${reloadMsg?" · "+reloadMsg:""}</div>`;
