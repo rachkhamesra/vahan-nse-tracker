@@ -24,6 +24,7 @@ cat > "$PLIST" <<PL
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array><string>/bin/sh</string><string>$REPO/pipeline/mac/run.sh</string></array>
   <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>3600</integer>
   <key>StartCalendarInterval</key><array>
     <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
     <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>30</integer></dict>
@@ -34,4 +35,4 @@ cat > "$PLIST" <<PL
 PL
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
-echo "Installed. Runs at 08:00 and 20:30 and at login. Log: ~/Library/Logs/vahan-nse-tracker.log"
+echo "Installed. Runs at 08:00 and 20:30, hourly as a catch-up when the Mac was off or offline, and at login. Log: ~/Library/Logs/vahan-nse-tracker.log"

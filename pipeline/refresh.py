@@ -489,6 +489,17 @@ def cmd_publish(args):
         with open(os.path.join(PUB, "registrations.json"), "w") as f:
             json.dump(reg, f, separators=(",", ":"))
         print("published data/registrations.json (to", reg["months"][-1] + ")")
+        # a short history of pulls, so the page can show when the data last moved
+        sp = os.path.join(PUB, "status.json")
+        hist = json.load(open(sp)) if os.path.exists(sp) else {"runs": []}
+        ly, lm = map(int, reg["months"][-1].split("-"))
+        entry = {"at": reg.get("fetched"), "through": f"{ly}-{lm:02d}-{reg['as_of']['days_done']:02d}",
+                 "month": reg["months"][-1], "two_wheelers_mtd": reg["2W"]["T"][-1]}
+        if not hist["runs"] or hist["runs"][-1]["at"] != entry["at"]:
+            hist["runs"].append(entry)
+        hist["runs"] = hist["runs"][-120:]
+        with open(sp, "w") as f:
+            json.dump(hist, f, separators=(",", ":"))
     if only == "registrations":
         return
     disp = load("dispatch.json")
@@ -505,6 +516,8 @@ def cmd_publish(args):
     with open(os.path.join(PUB, "dispatch.json"), "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print("published data/dispatch.json (to", months[-1] + ")")
+    with open(os.path.join(PUB, "dispatch_status.json"), "w") as f:
+        json.dump({"checked": dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "months_to": months[-1]}, f)
     op = os.path.join(DATA, "output.json")
     if os.path.exists(op):
         o = json.load(open(op))

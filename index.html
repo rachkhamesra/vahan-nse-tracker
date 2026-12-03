@@ -18,6 +18,17 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--fb);font-si
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
 .top h1{font:600 17px/1.1 var(--fd);margin:0;letter-spacing:-.01em;white-space:nowrap}
 .asof{color:var(--mut);font-size:11px;margin-top:2px}
+.fresh{font-size:11.5px;line-height:1.55;margin-top:3px;color:var(--mut)}
+.fresh div{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
+.fresh b{color:var(--fg);font-weight:600}
+.fresh .dt{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:2px;flex:none}
+.fresh .warn{color:#e34948;font-weight:600}
+.fresh a{color:var(--blue)}
+details.hist{margin-top:6px;font-size:12px}
+details.hist summary{cursor:pointer;font-weight:600}
+.hist table{border-collapse:collapse;margin-top:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.hist th,.hist td{padding:3px 14px 3px 0;text-align:left;border-bottom:1px solid var(--line)}
+.hist .gap{color:#e34948}
 .f{display:flex;flex-direction:column;gap:3px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);min-width:0}
 select{font:12px var(--fb);color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:4px 6px}
 input[type=range]{width:120px;accent-color:var(--accent);margin:0;vertical-align:middle}
@@ -79,7 +90,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 
 <div class="wrap">
  <div class="top">
-  <div><h1>Dispatch vs Registration Monitor</h1><div class="asof" id="asof"></div></div>
+  <div style="min-width:0"><h1>Dispatch vs Registration Monitor</h1><div class="asof" id="asof"></div><div class="fresh" id="fresh"></div></div>
   <div class="f">Segment<div class="seg" id="segBtns"></div></div>
   <div class="f">Company<span style="display:flex;gap:4px"><select id="oemSel"></select><button type="button" class="reset" id="rst" hidden>Show all</button></span></div>
   <div class="f">Data<span style="display:flex;gap:6px;align-items:center"><span id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#898781;display:inline-block"></span><button type="button" class="reset" id="liveBtn">Reload data</button></span></div>
@@ -158,12 +169,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
    <div class="captbl" id="captbl"></div>
   </div>
  </div>
+ <details class="hist card" id="history"><summary>Update history</summary><div id="histBody"></div></details>
  <p class="foot" id="foot"></p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
-let DATA,AS_OF,DISP,DM,M,CAP=null,OUTP=null,FETCHED="",BUILT="";
+let DATA,AS_OF,DISP,DM,M,CAP=null,OUTP=null,STATUS=null,DSTAT=null,FETCHED="",BUILT="",reloadMsg="";
 const SEGS={"2W":"Two-wheelers","E2W":"Electric 2W","CAR":"Cars","CV":"Commercial","3W":"Three-wheelers"};
 let MTD_DAYS,NOVD,N0,LY,LM,liveBusy=false;
 function epoch(){MTD_DAYS=AS_OF.days_done;NOVD=AS_OF.days_in_month;N0=M.length-1;[LY,LM]=M[N0].split("-").map(Number)}
@@ -232,7 +244,7 @@ function render(){
   theme();
   const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";$("groO").textContent=pct(c.gro*100,0);$("openO").textContent=c.open+" days";$("ndO").textContent=pct(c.nd*100,0);$("thrO").textContent="±"+Math.round(c.thr*100)+"%";
   $("m1").setAttribute("aria-pressed",st.c3==="v");$("m2").setAttribute("aria-pressed",st.c3==="s");
-  $("asof").textContent=`All-India · official VAHAN dashboard to ${M[N0]} (${MTD_DAYS} of ${NOVD} days) · fetched ${fetchedText()} · dispatches from NSE filings`;
+  $("asof").textContent="All-India · registrations from the official VAHAN dashboard · dispatches from NSE filings";freshness();
   const raw=series(),a=full(raw),label=st.oem==="All"?SEGS[st.seg]:st.oem+" ("+SEGU[st.seg]+")";
   $("t1").textContent=label;
   kpis(a,raw,c);
@@ -494,14 +506,47 @@ function fetchedText(){if(!FETCHED)return "just now";const t=new Date(FETCHED);r
 async function loadData(){
   const q="?t="+Date.now();
   const opt=u=>fetch(u+q).then(x=>x.ok?x.json():null).catch(()=>null);
-  const [r,d,cap,outp]=await Promise.all([fetch("data/registrations.json"+q).then(x=>{if(!x.ok)throw new Error("registrations "+x.status);return x.json()}),fetch("data/dispatch.json"+q).then(x=>{if(!x.ok)throw new Error("dispatch "+x.status);return x.json()}),opt("data/capacity.json"),opt("data/output.json")]);
-  CAP=cap;OUTP=outp;
+  const [r,d,cap,outp,stat,dstat]=await Promise.all([fetch("data/registrations.json"+q).then(x=>{if(!x.ok)throw new Error("registrations "+x.status);return x.json()}),fetch("data/dispatch.json"+q).then(x=>{if(!x.ok)throw new Error("dispatch "+x.status);return x.json()}),opt("data/capacity.json"),opt("data/output.json"),opt("data/status.json"),opt("data/dispatch_status.json")]);
+  CAP=cap;OUTP=outp;STATUS=stat;DSTAT=dstat;
   AS_OF=r.as_of;FETCHED=r.fetched||"";BUILT=r.built||"";
   const {as_of,fetched,built,...rest}=r;DATA=rest;M=DATA.months;DISP=d.DISP;DM=d.months;epoch();
 }
+
+// Freshness: when the registrations were last pulled, how far the data runs, and whether the update has stalled.
+const IST={timeZone:"Asia/Kolkata"};
+const fdt=d=>d.toLocaleString("en-GB",Object.assign({day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false},IST));
+const fday=d=>d.toLocaleDateString("en-GB",Object.assign({weekday:"short",day:"numeric",month:"short"},IST));
+function ago(ms){const m=ms/6e4;if(m<60)return Math.max(1,Math.round(m))+" min ago";const h=m/60;if(h<48)return Math.round(h)+" h ago";return Math.round(h/24)+" days ago"}
+function freshness(){
+  if(!M||!AS_OF)return;
+  const f=FETCHED?new Date(FETCHED):null,age=f&&!isNaN(f)?Date.now()-f.getTime():null,hr=age==null?null:age/36e5;
+  const lvl=hr==null?"red":hr<=14?"green":hr<=26?"amber":"red",col={green:"#1baf7a",amber:"#eda100",red:"#e34948"}[lvl];
+  const through=new Date(`${M[N0]}-${String(AS_OF.days_done).padStart(2,"0")}T12:00:00+05:30`);
+  let reg=`<div><span class="dt" style="background:${col}"></span><b>Registrations</b> · official VAHAN dashboard · data through <b>${fday(through)}</b> · pulled ${f?fdt(f)+" IST (<b>"+ago(age)+"</b>)":"time unknown"}</div>`;
+  if(lvl==="red")reg+=`<div><span class="warn">Stale. The twice-daily update has not landed since ${f?fdt(f):"then"}. The computer that runs it may be off or offline; the next successful run fills the gap.</span></div>`;
+  else if(lvl==="amber")reg+=`<div><span class="warn" style="color:#eda100">The latest update is a little late.</span></div>`;
+  let dsp="";
+  const dm=DM&&DM.length?DM[DM.length-1]:null;
+  if(dm){const [y,mo]=dm.split("-"),chk=DSTAT&&DSTAT.checked?new Date(DSTAT.checked):null;dsp=`<div><span class="dt" style="background:#1baf7a"></span><b>Dispatches</b> · NSE sales filings through <b>${MN[mo-1]} ${y}</b> · ${chk?"checked "+ago(Date.now()-chk.getTime()):"checked daily"}; a month's filings land on the 1st to 3rd of the next month</div>`}
+  $("fresh").innerHTML=reg+dsp+`<div>Registrations update about 08:00 and 20:30 IST · <a href="#history" onclick="document.getElementById('history').open=true">update history</a>${reloadMsg?" · "+reloadMsg:""}</div>`;
+  histTable();
+}
+function histTable(){
+  const runs=STATUS&&STATUS.runs?STATUS.runs.slice().reverse():[];
+  if(!runs.length){$("histBody").innerHTML="<p>No history recorded yet.</p>";return}
+  let rows="";
+  runs.slice(0,40).forEach((r,i)=>{const t=new Date(r.at),nx=runs[i+1]?new Date(runs[i+1].at):null,gap=nx?(t-nx)/36e5:null;
+    rows+=`<tr><td>${fdt(t)} IST</td><td>${fday(new Date(r.through+"T12:00:00+05:30"))}</td><td>${r.two_wheelers_mtd?fl(r.two_wheelers_mtd):""}</td><td class="${gap!=null&&gap>26?"gap":""}">${gap==null?"":gap>26?"gap of "+Math.round(gap)+" h before this pull":""}</td></tr>`});
+  $("histBody").innerHTML=`<table><thead><tr><th>Pulled</th><th>Data through</th><th>Two-wheelers, month to date</th><th></th></tr></thead><tbody>${rows}</tbody></table><p style="color:var(--mut)">Each row is a successful pull from the VAHAN dashboard. A gap means the machine that runs the update was off or offline.</p>`;
+}
+setInterval(freshness,60000);
+
 async function reload(){
   if(liveBusy)return;liveBusy=true;$("liveDot").style.background="#eda100";$("liveBtn").textContent="Loading…";
-  try{await loadData();$("liveDot").style.background="#1baf7a";render()}
+  try{const before=FETCHED;await loadData();$("liveDot").style.background="#1baf7a";
+    const nowT=new Date().toLocaleTimeString("en-GB",Object.assign({hour:"2-digit",minute:"2-digit"},IST));
+    reloadMsg=FETCHED!==before?`<b>Reloaded ${nowT} IST: newer data loaded</b>`:`<b>Reloaded ${nowT} IST: no newer data exists yet</b> (the latest pull is the one shown)`;
+    render()}
   catch(e){$("liveDot").style.background="#e34948";$("asof").textContent="Could not load the data files: "+e.message}
   finally{liveBusy=false;$("liveBtn").textContent="Reload data"}
 }
