@@ -352,11 +352,26 @@ SEG_ORDER = ["2W", "E2W", "CAR", "CV", "3W"]
 
 
 class Portal:
+    """A session with the dashboard's report page. The page's element ids (j_idt..) are generated and shift whenever the
+    page is rebuilt, so the Refresh buttons and the form defaults are read from the page itself on every run."""
+
     def __init__(self):
         cj = http.cookiejar.CookieJar()
         self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
         page = self.op.open(urllib.request.Request(PORTAL, headers={"User-Agent": UA}), timeout=25).read().decode()
         self.vs = re.search(r'name="javax.faces.ViewState"[^>]*value="([^"]+)"', page).group(1)
+        btns = re.findall(r"PrimeFaces\.ab\(\{s:&quot;(j_idt\d+)&quot;,f:&quot;masterLayout_formlogin&quot;,u:&quot;([^&]*)&quot;", page)
+        self.btn_all = next((b for b, u in btns if "groupingTable" in u), None)       # the top Refresh: builds the table
+        self.btn_filter = next((b for b, u in btns if u.strip() == "combTablePnl"), None)  # the filter panel's Refresh
+        if not self.btn_all or not self.btn_filter:
+            raise RuntimeError("VAHAN dashboard page changed: could not find its Refresh buttons")
+        self.update_all = next(u for b, u in btns if b == self.btn_all)
+        # every drop-down in the form, with the value the page selects by default
+        self.defaults = {}
+        for m in re.finditer(r'<select id="([^"]+_input)" name="([^"]+)"(.*?)</select>', page, re.S):
+            opts = re.findall(r'<option value="([^"]*)"([^>]*)>', m.group(3))
+            sel = [v for v, a in opts if "selected" in a]
+            self.defaults[m.group(2)] = sel[0] if sel else (opts[0][0] if opts else "")
 
     def post(self, data):
         req = urllib.request.Request(PORTAL, data=urllib.parse.urlencode(data).encode(), headers={
@@ -369,10 +384,10 @@ class Portal:
         return r
 
     def form(self, year, cats=(), classes=(), fuels=()):
-        d = [("masterLayout_formlogin", "masterLayout_formlogin"), ("xaxisVar_input", "Month Wise"), ("yaxisVar_input", "Maker"),
-             ("selectedYear_input", str(year)), ("selectedYearType_input", "C"), ("j_idt34_input", "A"), ("j_idt43_input", "-1"),
-             ("selectedRto_input", "-1"), ("javax.faces.ViewState", self.vs)]
-        return d + [("VhCatg", c) for c in cats] + [("VhClass", c) for c in classes] + [("fuel", f) for f in fuels]
+        d = dict(self.defaults)
+        d.update({"xaxisVar_input": "Month Wise", "yaxisVar_input": "Maker", "selectedYear_input": str(year), "selectedYearType_input": "C"})
+        out = [("masterLayout_formlogin", "masterLayout_formlogin")] + list(d.items()) + [("javax.faces.ViewState", self.vs)]
+        return out + [("VhCatg", c) for c in cats] + [("VhClass", c) for c in classes] + [("fuel", f) for f in fuels]
 
 
 def portal_rows(r):
@@ -390,13 +405,15 @@ def portal_year(year, cats=(), classes=(), fuels=()):
     """Monthly registrations for every maker in a calendar year under the given filters: {legal name: [Jan, Feb, ...]}."""
     p = Portal()
     # the filter panel only takes effect after a first unfiltered query, then through its own Refresh button
-    p.post([("javax.faces.partial.ajax", "true"), ("javax.faces.source", "j_idt75"), ("javax.faces.partial.execute", "@all"),
-            ("javax.faces.partial.render", "VhCatg norms fuel VhClass combTablePnl groupingTable msg vhCatgPnl"),
-            ("j_idt75", "j_idt75")] + p.form(year))
-    r = p.post([("javax.faces.partial.ajax", "true"), ("javax.faces.source", "j_idt80"), ("javax.faces.partial.execute", "@all"),
-                ("javax.faces.partial.render", "combTablePnl"), ("j_idt80", "j_idt80")] + p.form(year, cats, classes, fuels))
+    p.post([("javax.faces.partial.ajax", "true"), ("javax.faces.source", p.btn_all), ("javax.faces.partial.execute", "@all"),
+            ("javax.faces.partial.render", p.update_all), (p.btn_all, p.btn_all)] + p.form(year))
+    r = p.post([("javax.faces.partial.ajax", "true"), ("javax.faces.source", p.btn_filter), ("javax.faces.partial.execute", "@all"),
+                ("javax.faces.partial.render", "combTablePnl"), (p.btn_filter, p.btn_filter)] + p.form(year, cats, classes, fuels))
     m = re.search(r"rowCount:(\d+)", r)
     n = int(m.group(1)) if m else 0
+    if not n:
+        # an empty table used to pass silently and leave old numbers in place while looking fresh; fail loudly instead
+        raise RuntimeError(f"VAHAN dashboard returned no table for {year} (page layout may have changed)")
     rows = portal_rows(r)
     for first in range(25, n, 25):
         for attempt in range(4):

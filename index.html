@@ -260,7 +260,7 @@ function kpis(a,raw,c){
   const r12=k=>{let s=0;for(let j=0;j<12;j++)s+=a[k-j];return s};const r12y=r12(N)/r12(N-12)-1;
   const decLy=a[ix(LY-1,12)],decNow=decLy*(1+c.gro);
   $("kpis").innerHTML=[
-   [mlab(N)+" projected",fmt(pj),`<span class="${cls(pj/ly1-1)}">${pct((pj/ly1-1)*100)}</span> YoY · MTD ${fmt(mtd)}`],
+   [mlab(N)+(MTD_DAYS<NOVD?" projected":""),fmt(pj),`<span class="${cls(pj/ly1-1)}">${pct((pj/ly1-1)*100)}</span> YoY · MTD ${fmt(mtd)}`],
    ["Last two months combined",fmt(festNow),`<span class="${cls(fy)}">${pct(fy*100)}</span> vs ${fmt(festLy)} a year ago`],
    ["3-month trailing YoY",pct(w3*100),"smooths the Diwali shift"],
    ["Rolling 12 months",fmt(r12(N)),`<span class="${cls(r12y)}">${pct(r12y*100)}</span> YoY`],
@@ -287,7 +287,7 @@ function chart1(a){
 // 2. registrations per month and trailing YoY, 24 months
 function chart2(a){
   const K=24,N=a.length-1,idx=[];for(let k=N-K+1;k<=N;k++)idx.push(k);
-  const L=idx.map(k=>mlab(k)+(k===N?"e":""));
+  const L=idx.map(k=>mlab(k)+(k===N&&MTD_DAYS<NOVD?"e":""));
   const y3=idx.map(k=>((a[k]+a[k-1]+a[k-2])/(a[k-12]+a[k-13]+a[k-14])-1)*100);
   const sc=v=>v>=0?POS:NEG;
   legend("lg2",[["Earlier years","#2a78d6"],[String(LY),"#eb6834"],["Latest month projected","#eb683499"]]);
@@ -307,7 +307,7 @@ function chart3(){
   const all=[...names,"Others"],ks=[];for(let i=N-24;i<N;i++)ks.push(i);
   const r=(arr,i)=>{let s=0;for(let j=0;j<12;j++)s+=arr[i-j];return s};
   const R={};all.forEach(n=>R[n]=ks.map(i=>r(S[n],i)));
-  const TOT=ks.map((_,j)=>all.reduce((s,n)=>s+R[n][j],0)),last=ks.length-1,L=ks.map(i=>mlab(i)+(i===N-1?"e":""));
+  const TOT=ks.map((_,j)=>all.reduce((s,n)=>s+R[n][j],0)),last=ks.length-1,L=ks.map(i=>mlab(i)+(i===N-1&&MTD_DAYS<NOVD?"e":""));
   const share=st.c3==="s";
   legend("lg3",all.map(n=>{const sh=R[n][last]/TOT[last]*100,d=sh-R[n][last-12]/TOT[last-12]*100;return [n,colOf(n),n!=="Others",`${n} ${sh.toFixed(0)}% <span style="opacity:.7">(${d>=0?"+":""}${d.toFixed(1)} pts YoY)</span>`]}),true);
   mk("c",{type:"bar",data:{labels:L,datasets:all.map(n=>({label:n,data:R[n].map((v,j)=>share?v/TOT[j]*100:v),backgroundColor:fade(n==="Others"?"":n,colOf(n)),borderWidth:{top:1,bottom:0,left:0,right:0},borderColor:"rgba(255,255,255,.9)",borderSkipped:false,maxBarThickness:30}))},
@@ -487,7 +487,7 @@ function compare(){
   ];
   const lbl=I=>`<i style="background:${I.col}"></i>${SEGS[I.sg]} · ${I.name}`;
   $("cmpTbl").innerHTML=`<table><thead><tr><th></th><th>${lbl(A)}</th><th>${lbl(B)}</th><th>A vs B</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="d">${r[3]}</td></tr>`).join("")}</tbody></table>`;
-  const K=24,idx=[];for(let k=N-K+1;k<=N;k++)idx.push(k);const L=idx.map(k=>mlab(k)+(k===N?"e":""));
+  const K=24,idx=[];for(let k=N-K+1;k<=N;k++)idx.push(k);const L=idx.map(k=>mlab(k)+(k===N&&MTD_DAYS<NOVD?"e":""));
   const ds=[A,B].map((I,j)=>({label:I.name+(A.name===B.name?" ("+SEGS[I.sg]+")":""),data:idx.map(k=>I.s[k]),backgroundColor:idx.map(k=>k===N?I.col+"99":I.col),borderRadius:2,categoryPercentage:.85,barPercentage:.95}));
   mk("x1",{type:"bar",data:{labels:L,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:true,position:"top",labels:{boxWidth:10,color:T.t}},tooltip:{callbacks:{title:q=>L[q[0].dataIndex],label:q=>{const I=q.datasetIndex?B:A,k=idx[q.dataIndex];return ` ${q.dataset.label}: ${fl(q.parsed.y)}  (${I.share[k].toFixed(1)}% share)`}}}},scales:{x:axr(),y:ax({ticks:{color:T.t,maxTicksLimit:7,callback:v=>fmt(v)}})}}});
   const mon=cmp.mode==="m",ser=I=>idx.map(k=>mon?I.share[k]:I.sh12[k]);
@@ -525,6 +525,9 @@ function freshness(){
   let reg=`<div><span class="dt" style="background:${col}"></span><b>Registrations</b> · official VAHAN dashboard · data through <b>${fday(through)}</b> · pulled ${f?fdt(f)+" IST (<b>"+ago(age)+"</b>)":"time unknown"}</div>`;
   if(lvl==="red")reg+=`<div><span class="warn">Stale. The twice-daily update has not landed since ${f?fdt(f):"then"}. The computer that runs it may be off or offline; the next successful run fills the gap.</span></div>`;
   else if(lvl==="amber")reg+=`<div><span class="warn" style="color:#eda100">The latest update is a little late.</span></div>`;
+  // numbers that have not moved across several pulls are a warning on their own, whatever the clock says
+  if(STATUS&&STATUS.runs&&STATUS.runs.length>2&&AS_OF.days_done<NOVD){const rs=STATUS.runs,last=rs[rs.length-1];let k=rs.length-1;while(k>0&&rs[k-1].month===last.month&&rs[k-1].two_wheelers_mtd===last.two_wheelers_mtd)k--;const span=(new Date(last.at)-new Date(rs[k].at))/36e5;
+    if(span>30)reg+=`<div><span class="warn">The month-to-date numbers have not changed since ${fdt(new Date(rs[k].at))} IST. The source may have stopped updating.</span></div>`}
   let dsp="";
   const dm=DM&&DM.length?DM[DM.length-1]:null;
   if(dm){const [y,mo]=dm.split("-"),chk=DSTAT&&DSTAT.checked?new Date(DSTAT.checked):null;dsp=`<div><span class="dt" style="background:#1baf7a"></span><b>Dispatches</b> · NSE sales filings through <b>${MN[mo-1]} ${y}</b> · ${chk?"checked "+ago(Date.now()-chk.getTime()):"checked daily"}; a month's filings land on the 1st to 3rd of the next month</div>`}
@@ -541,16 +544,16 @@ function histTable(){
 }
 setInterval(freshness,60000);
 
-async function reload(){
+async function reload(manual){
   if(liveBusy)return;liveBusy=true;$("liveDot").style.background="#eda100";$("liveBtn").textContent="Loading…";
   try{const before=FETCHED;await loadData();$("liveDot").style.background="#1baf7a";
     const nowT=new Date().toLocaleTimeString("en-GB",Object.assign({hour:"2-digit",minute:"2-digit"},IST));
-    reloadMsg=FETCHED!==before?`<b>Reloaded ${nowT} IST: newer data loaded</b>`:`<b>Reloaded ${nowT} IST: no newer data exists yet</b> (the latest pull is the one shown)`;
+    if(manual)reloadMsg=FETCHED!==before?`<b>Reloaded ${nowT} IST: newer data loaded</b>`:`<b>Reloaded ${nowT} IST: no newer data exists yet</b> (the latest pull is the one shown)`;
     render()}
   catch(e){$("liveDot").style.background="#e34948";$("asof").textContent="Could not load the data files: "+e.message}
   finally{liveBusy=false;$("liveBtn").textContent="Reload data"}
 }
-$("liveBtn").onclick=reload;
+$("liveBtn").onclick=()=>reload(true);
 setInterval(()=>{if(!document.hidden)reload()},15*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)reload()});
 
