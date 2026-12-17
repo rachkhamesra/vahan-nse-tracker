@@ -1,4 +1,4 @@
-# Vahan + NSE tracker
+# Vahan: Plant to Plate
 
 A single-page dashboard that sets retail registrations (VAHAN Dashboard, MoRTH) against domestic dispatches that
 listed OEMs report in their monthly sales filings on NSE. It covers two-wheelers, cars, commercial vehicles and

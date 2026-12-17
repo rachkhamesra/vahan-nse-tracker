@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dispatch vs Registration Monitor</title>
+<title>Vahan: Plant to Plate</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
 /* Layout: sticky control bar, KPI row, caveat strip, then a two-column grid of six chart cards (some hold two stacked panels). */
@@ -94,7 +94,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 
 <div class="wrap">
  <div class="top">
-  <div style="min-width:0"><h1>Dispatch vs Registration Monitor</h1><div class="asof" id="asof"></div><div class="fresh" id="fresh"></div></div>
+  <div style="min-width:0"><h1>Vahan: Plant to Plate</h1><div class="asof" id="asof"></div><div class="fresh" id="fresh"></div></div>
   <div class="f" id="segBox">Segment<div class="seg" id="segBtns"></div></div>
   <div class="f" id="oemBox">Company<span style="display:flex;gap:4px"><select id="oemSel"></select><button type="button" class="reset" id="rst" hidden>Show all</button></span></div>
   <div class="f">Data<span style="display:flex;gap:6px;align-items:center"><span id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#898781;display:inline-block"></span><button type="button" class="reset" id="liveBtn">Reload data</button></span></div>
@@ -258,7 +258,7 @@ function render(){
   const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";$("groO").textContent=pct(c.gro*100,0);$("openO").textContent=c.open+" days";$("ndO").textContent=pct(c.nd*100,0);$("thrO").textContent="±"+Math.round(c.thr*100)+"%";
   $("paceBox").hidden=!INPROG();
   $("m1").setAttribute("aria-pressed",st.c3==="v");$("m2").setAttribute("aria-pressed",st.c3==="s");
-  $("asof").textContent="All-India · registrations from the official VAHAN dashboard · dispatches from NSE filings";freshness();
+  $("asof").textContent="All-India · from the factory gate (NSE dispatch filings) to the number plate (official VAHAN registrations)";freshness();
   const raw=series(),a=full(raw),label=st.oem==="All"?SEGS[st.seg]:st.oem+" ("+SEGU[st.seg]+")";
   $("t1").textContent=label;
   kpis(a,raw,c);
