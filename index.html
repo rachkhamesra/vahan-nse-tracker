@@ -40,6 +40,10 @@ output{font:600 12px var(--fd);color:var(--fg);letter-spacing:0;text-transform:n
 .seg button,.reset{min-height:34px;touch-action:manipulation}
 select{min-height:34px}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{font:600 13px var(--fb);color:var(--mut);background:transparent;border:0;border-bottom:2px solid transparent;padding:8px 14px;cursor:pointer;min-height:36px;touch-action:manipulation}
+.tabs button[aria-pressed=true]{color:var(--fg);border-bottom-color:var(--accent)}
+.pane{display:flex;flex-direction:column;gap:10px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:0}
 .kpi .l{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -91,24 +95,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <div class="wrap">
  <div class="top">
   <div style="min-width:0"><h1>Dispatch vs Registration Monitor</h1><div class="asof" id="asof"></div><div class="fresh" id="fresh"></div></div>
-  <div class="f">Segment<div class="seg" id="segBtns"></div></div>
-  <div class="f">Company<span style="display:flex;gap:4px"><select id="oemSel"></select><button type="button" class="reset" id="rst" hidden>Show all</button></span></div>
+  <div class="f" id="segBox">Segment<div class="seg" id="segBtns"></div></div>
+  <div class="f" id="oemBox">Company<span style="display:flex;gap:4px"><select id="oemSel"></select><button type="button" class="reset" id="rst" hidden>Show all</button></span></div>
   <div class="f">Data<span style="display:flex;gap:6px;align-items:center"><span id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#898781;display:inline-block"></span><button type="button" class="reset" id="liveBtn">Reload data</button></span></div>
   <div class="f" id="paceBox">Rest-of-month pace vs MTD<span><input type="range" id="pace" min="40" max="130" value="80"><output id="paceO"></output></span></div>
  </div>
+ <nav class="tabs" id="tabs" aria-label="Pages"><button type="button" data-tab="dash" aria-pressed="true">Dashboard</button><button type="button" data-tab="compare" aria-pressed="false">Compare companies</button></nav>
+ <div class="pane" id="tab-dash">
  <div class="kpis" id="kpis"></div>
  <div class="cav" id="cav"></div>
  <div class="grid">
-  <div class="card" style="grid-column:1/-1">
-   <h2>Compare two companies <span>share is each company's share of its own segment</span></h2>
-   <div class="ctl"><label>Company A <select id="cmpA"></select></label><label>Company B <select id="cmpB"></select></label><button type="button" class="reset" id="cmpSwap">Swap</button><div class="seg"><button type="button" id="cs1" aria-pressed="true">Monthly share</button><button type="button" id="cs2" aria-pressed="false">Rolling 12-month share</button></div></div>
-   <div class="cmp" id="cmpTbl"></div>
-   <div class="cmpgrid">
-    <div><h3>Registrations per month, last 24 months</h3><div class="cv" style="height:300px"><canvas id="x1" role="img" aria-label="Registrations per month for two companies"></canvas></div></div>
-    <div><h3 id="x2t">Market share</h3><div class="cv" style="height:300px"><canvas id="x2" role="img" aria-label="Market share for two companies"></canvas></div></div>
-   </div>
-   <p class="read" id="rx"></p>
-  </div>
   <div class="card">
    <h2>Registrations per month <span>last 24 months</span></h2>
    <div class="legend" id="lg2"></div><div class="cv" style="height:250px"><canvas id="b1" role="img" aria-label="Registrations per month"></canvas></div>
@@ -167,6 +163,19 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
     <div><div class="ctl" style="margin:0"><label>Company <select id="capSel"></select></label></div><h3 id="k2t">Monthly output and capacity</h3><div class="cv" style="height:300px"><canvas id="k2" role="img" aria-label="Monthly output against capacity"></canvas></div></div>
    </div>
    <div class="captbl" id="captbl"></div>
+  </div>
+ </div>
+ </div>
+ <div class="pane" id="tab-compare" hidden>
+  <div class="card" >
+   <h2>Compare two companies <span>share is each company's share of its own segment</span></h2>
+   <div class="ctl"><label>Company A <select id="cmpA"></select></label><label>Company B <select id="cmpB"></select></label><button type="button" class="reset" id="cmpSwap">Swap</button><div class="seg"><button type="button" id="cs1" aria-pressed="true">Monthly share</button><button type="button" id="cs2" aria-pressed="false">Rolling 12-month share</button></div></div>
+   <div class="cmp" id="cmpTbl"></div>
+   <div class="cmpgrid">
+    <div><h3>Registrations per month, last 24 months</h3><div class="cv" style="height:300px"><canvas id="x1" role="img" aria-label="Registrations per month for two companies"></canvas></div></div>
+    <div><h3 id="x2t">Market share</h3><div class="cv" style="height:300px"><canvas id="x2" role="img" aria-label="Market share for two companies"></canvas></div></div>
+   </div>
+   <p class="read" id="rx"></p>
   </div>
  </div>
  <details class="hist card" id="history"><summary>Update history</summary><div id="histBody"></div></details>
@@ -254,7 +263,7 @@ function render(){
   $("t1").textContent=label;
   kpis(a,raw,c);
   $("cav").innerHTML=st.seg==="E2W"?`<b>Electric two-wheelers.</b> Registrations are battery-electric two-wheelers (pure EV and battery-operated fuel types) from the official VAHAN dashboard, month by month, by maker. Dispatch charts are not loaded for this segment yet, because several makers (Bajaj, Ola) do not report electric dispatches separately.`:`<b>Domestic only.</b> Dispatch bars exclude exports and are set against Vahan retail registrations, so the comparison is like for like. Export share of total dispatches: ${EXPORTS[st.seg]}.`;
-  chart1(a);chart2(a);chart3();chart4(a,c);dispTrend();dispCharts(c);compare();capacity();
+  chart1(a);chart2(a);chart3();chart4(a,c);dispTrend();dispCharts(c);if(!$("tab-compare").hidden)compare();capacity();
   $("foot").innerHTML=`<b>Sources.</b> Registrations: the official VAHAN dashboard (vahan.parivahan.gov.in, Ministry of Road Transport and Highways), all-India, by maker, month by month; the page loads the latest pull every time it opens. Segments follow the dashboard's own filters: two-wheelers are the three two-wheeler vehicle categories; electric two-wheelers are those with the pure-EV or battery-operated fuel types; cars are Motor Car, Motor Cab and Maxi Cab; commercial are goods carriers, articulated vehicles and buses; three-wheelers are the three three-wheeler categories. Recent months are restated upward as late registrations sync, so the current month is conservative. Dispatches: domestic sales from each company's monthly sales filing on NSE, Apr 2025 onward. Honda, Kia, Toyota, Suzuki Motorcycle and TVS three-wheelers are left out of the dispatch charts; their registrations still appear. Mahindra commercial dispatches are its LCV lines (under 2T and 2-3.5T). <b>Capacity.</b> Capacity figures and the constraint statements are taken from each company\'s annual report, investor presentation or earnings-call transcript filed on NSE; the table lists the document, filing date and PDF page for every one. They are management statements and differ in what they count, so treat utilisation as a guide. Output is total dispatches or production from NSE sales filings; Vahan registrations stand in for Ather and Ola Electric. <b>Reading the stock chart.</b> It is a running sum of domestic dispatches minus registrations from an assumed opening stock, so definitional gaps accumulate: read the swings and direction more than the level. High and low flags compare each month with the trailing six-month average. Tata Motors figures before Oct 2025 are the passenger-vehicle line of the pre-demerger company. The seasonality, YoY and December sections are written around the latest month as the month in progress.`;
 }
 
@@ -570,9 +579,23 @@ $("liveBtn").onclick=()=>reload(true);
 setInterval(()=>{if(!document.hidden)reload()},15*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)reload()});
 
+// two pages: the dashboard and the company comparison (the address ends in #compare for the second)
+function showTab(t,push){
+  const cmpOn=t==="compare";
+  $("tab-dash").hidden=cmpOn;$("tab-compare").hidden=!cmpOn;
+  $("segBox").hidden=cmpOn;$("oemBox").hidden=cmpOn;
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t));
+  if(push!==false)history.replaceState(null,"",cmpOn?"#compare":location.pathname+location.search);
+  if(!DATA)return;
+  if(cmpOn)compare();else Object.values(charts).forEach(ch=>{try{ch.resize()}catch(e){}});
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+window.addEventListener("hashchange",()=>{if(location.hash==="#compare"||location.hash==="")showTab(location.hash==="#compare"?"compare":"dash",false)});
+
 async function boot(){
   try{await loadData()}catch(e){$("asof").textContent="Could not load the data files: "+e.message;$("liveDot").style.background="#e34948";return}
-  $("liveDot").style.background="#1baf7a";initCtl();initCmp();setGroDefault();go()
+  $("liveDot").style.background="#1baf7a";initCtl();initCmp();setGroDefault();if(location.hash==="#compare")showTab("compare",false);go()
 }
 function go(){if(window.Chart)render();else setTimeout(go,50)}
 boot();
