@@ -120,7 +120,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
    <div class="datactl"><span id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#898781;display:inline-block"></span><button type="button" class="reset" id="liveBtn">Reload data</button></div>
   </div>
  </header>
- <nav class="tabs" id="tabs" aria-label="Pages"><button type="button" data-tab="dash" aria-pressed="true">Dashboard</button><button type="button" data-tab="compare" aria-pressed="false">Compare companies</button></nav>
+ <nav class="tabs" id="tabs" aria-label="Pages"><button type="button" data-tab="dash" aria-pressed="true">Dashboard</button><button type="button" data-tab="compare" aria-pressed="false">Compare companies</button><button type="button" data-tab="capacity" aria-pressed="false">Capacity vs output</button></nav>
  <section class="ctlpanel" id="ctlpanel" aria-label="Filters">
   <div class="crow" id="segBox"><div class="clabel">Segment</div><div class="seg" id="segBtns"></div></div>
   <div class="crow" id="oemBox"><div class="clabel">Company</div><div class="cbody"><select id="oemSel"></select><button type="button" class="reset" id="rst" hidden>Show all</button></div></div>
@@ -180,7 +180,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
    <div class="legend" id="lg6"></div><div class="cv" style="height:440px"><canvas id="f" role="img" aria-label="Implied dealer stock in days"></canvas></div>
    <p class="read" id="r6"></p>
   </div>
-  <div class="card" style="grid-column:1/-1">
+ </div>
+ </div>
+ <div class="pane" id="tab-cap" hidden>
+  <div class="card" >
    <h2>Capacity versus output <span>who is capped by plant capacity, and who is not</span></h2>
    <p class="read" id="capnote" style="margin-top:2px"></p>
    <div class="cmpgrid">
@@ -189,7 +192,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
    </div>
    <div class="captbl" id="captbl"></div>
   </div>
- </div>
  </div>
  <div class="pane" id="tab-compare" hidden>
   <div class="card" >
@@ -281,14 +283,14 @@ const fade=(name,hex)=>(st.oem==="All"||st.oem===name)?hex:hex+"55";
 function render(){
   theme();
   const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";$("groO").textContent=pct(c.gro*100,0);$("openO").textContent=c.open+" days";$("ndO").textContent=pct(c.nd*100,0);$("thrO").textContent="±"+Math.round(c.thr*100)+"%";
-  $("paceBox").hidden=!INPROG();syncPanel();
+  $("paceBox").hidden=!(INPROG()&&CUR!=="capacity");syncPanel();
   $("m1").setAttribute("aria-pressed",st.c3==="v");$("m2").setAttribute("aria-pressed",st.c3==="s");
   $("asof").textContent="All-India · from the factory gate (NSE dispatch filings) to the number plate (official VAHAN registrations)";freshness();
   const raw=series(),a=full(raw),label=st.oem==="All"?SEGS[st.seg]:st.oem+" ("+SEGU[st.seg]+")";
   $("t1").textContent=label;
   kpis(a,raw,c);
   $("cav").innerHTML=st.seg==="E2W"?`<b>Electric two-wheelers.</b> Registrations are battery-electric two-wheelers (pure EV and battery-operated fuel types) from the official VAHAN dashboard, month by month, by maker. Dispatch charts are not loaded for this segment yet, because several makers (Bajaj, Ola) do not report electric dispatches separately.`:`<b>Domestic only.</b> Dispatch bars exclude exports and are set against Vahan retail registrations, so the comparison is like for like. Export share of total dispatches: ${EXPORTS[st.seg]}.`;
-  chart1(a);chart2(a);chart3();chart4(a,c);dispTrend();dispCharts(c);if(!$("tab-compare").hidden)compare();capacity();
+  chart1(a);chart2(a);chart3();chart4(a,c);dispTrend();dispCharts(c);if(!$("tab-compare").hidden)compare();if(!$("tab-cap").hidden)capacity();
   $("foot").innerHTML=`<b>Sources.</b> Registrations: the official VAHAN dashboard (vahan.parivahan.gov.in, Ministry of Road Transport and Highways), all-India, by maker, month by month; the page loads the latest pull every time it opens. Segments follow the dashboard's own filters: two-wheelers are the three two-wheeler vehicle categories; electric two-wheelers are those with the pure-EV or battery-operated fuel types; cars are Motor Car, Motor Cab and Maxi Cab; commercial are goods carriers, articulated vehicles and buses; three-wheelers are the three three-wheeler categories. Recent months are restated upward as late registrations sync, so the current month is conservative. Dispatches: domestic sales from each company's monthly sales filing on NSE, Apr 2025 onward. Honda, Kia, Toyota, Suzuki Motorcycle and TVS three-wheelers are left out of the dispatch charts; their registrations still appear. Mahindra commercial dispatches are its LCV lines (under 2T and 2-3.5T). <b>Capacity.</b> Capacity figures and the constraint statements are taken from each company\'s annual report, investor presentation or earnings-call transcript filed on NSE; the table lists the document, filing date and PDF page for every one. They are management statements and differ in what they count, so treat utilisation as a guide. Output is total dispatches or production from NSE sales filings; Vahan registrations stand in for Ather and Ola Electric. <b>Reading the stock chart.</b> It is a running sum of domestic dispatches minus registrations from an assumed opening stock, so definitional gaps accumulate: read the swings and direction more than the level. High and low flags compare each month with the trailing six-month average. Tata Motors figures before Oct 2025 are the passenger-vehicle line of the pre-demerger company. The seasonality, YoY and December sections are written around the latest month as the month in progress.`;
 }
 
@@ -605,23 +607,24 @@ setInterval(()=>{if(!document.hidden)reload()},15*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)reload()});
 
 function syncPanel(){$("ctlpanel").hidden=["segBox","oemBox","paceBox"].every(i=>$(i).hidden)}
-// two pages: the dashboard and the company comparison (the address ends in #compare for the second)
+// three pages: the dashboard, the company comparison and capacity versus output (the address ends in #compare or #capacity)
+const TABS={dash:"tab-dash",compare:"tab-compare",capacity:"tab-cap"};let CUR="dash";
 function showTab(t,push){
-  const cmpOn=t==="compare";
-  $("tab-dash").hidden=cmpOn;$("tab-compare").hidden=!cmpOn;
-  $("segBox").hidden=cmpOn;$("oemBox").hidden=cmpOn;syncPanel();
+  if(!TABS[t])t="dash";CUR=t;
+  Object.entries(TABS).forEach(([k,id])=>$(id).hidden=k!==t);
+  $("segBox").hidden=t!=="dash";$("oemBox").hidden=t!=="dash";$("paceBox").hidden=!(INPROG&&DATA&&INPROG()&&t!=="capacity");syncPanel();
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t));
-  if(push!==false)history.replaceState(null,"",cmpOn?"#compare":location.pathname+location.search);
+  if(push!==false)history.replaceState(null,"",t==="dash"?location.pathname+location.search:"#"+t);
   if(!DATA)return;
-  if(cmpOn)compare();else Object.values(charts).forEach(ch=>{try{ch.resize()}catch(e){}});
+  if(t==="compare")compare();else if(t==="capacity")capacity();else Object.values(charts).forEach(ch=>{try{ch.resize()}catch(e){}});
   window.scrollTo(0,0);
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-window.addEventListener("hashchange",()=>{if(location.hash==="#compare"||location.hash==="")showTab(location.hash==="#compare"?"compare":"dash",false)});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(TABS[h]||h==="")showTab(h||"dash",false)});
 
 async function boot(){
   try{await loadData()}catch(e){$("asof").textContent="Could not load the data files: "+e.message;$("liveDot").style.background="#e34948";return}
-  $("liveDot").style.background="#1baf7a";initCtl();initCmp();setGroDefault();if(location.hash==="#compare")showTab("compare",false);go()
+  $("liveDot").style.background="#1baf7a";initCtl();initCmp();setGroDefault();if(TABS[location.hash.slice(1)])showTab(location.hash.slice(1),false);go()
 }
 function go(){if(window.Chart)render();else setTimeout(go,50)}
 boot();
