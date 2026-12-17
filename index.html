@@ -15,13 +15,29 @@ html{-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--fb);font-size:13px;padding-block:10px 28px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1560px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 28px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.head-l{min-width:0;flex:1 1 340px}
+.eyebrow{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.head h1{font:600 28px/1.1 var(--fd);margin:5px 0 7px;letter-spacing:-.02em}
+.head .asof{font-size:12.5px;max-width:58ch;line-height:1.45;margin:0}
+.head-r{flex:1 1 430px;min-width:0;display:flex;flex-direction:column;gap:8px;border-left:1px solid var(--line);padding-left:24px;justify-content:center}
+.head .fresh{margin:0;font-size:12px}
+.datactl{display:flex;align-items:center;gap:8px}
+.ctlpanel{display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.crow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px;align-items:center}
+.clabel{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.cbody{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cbody input[type=range]{width:190px}
+.hint{color:var(--mut);font-size:11.5px}
+@media(max-width:900px){.head-r{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:12px}.head h1{font-size:24px}}
+@media(max-width:640px){.crow{grid-template-columns:1fr}.cbody input[type=range]{width:100%}}
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
 .top h1{font:600 17px/1.1 var(--fd);margin:0;letter-spacing:-.01em;white-space:nowrap}
 .asof{color:var(--mut);font-size:11px;margin-top:2px}
 .fresh{font-size:11.5px;line-height:1.55;margin-top:3px;color:var(--mut)}
-.fresh div{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
+.fresh div{display:block}
 .fresh b{color:var(--fg);font-weight:600}
-.fresh .dt{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:2px;flex:none}
+.fresh .dt{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
 .fresh .warn{color:#e34948;font-weight:600}
 .fresh a{color:var(--blue)}
 details.hist{margin-top:6px;font-size:12px}
@@ -93,14 +109,23 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <body>
 
 <div class="wrap">
- <div class="top">
-  <div style="min-width:0"><h1>Vahan: Plant to Plate</h1><div class="asof" id="asof"></div><div class="fresh" id="fresh"></div></div>
-  <div class="f" id="segBox">Segment<div class="seg" id="segBtns"></div></div>
-  <div class="f" id="oemBox">Company<span style="display:flex;gap:4px"><select id="oemSel"></select><button type="button" class="reset" id="rst" hidden>Show all</button></span></div>
-  <div class="f">Data<span style="display:flex;gap:6px;align-items:center"><span id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#898781;display:inline-block"></span><button type="button" class="reset" id="liveBtn">Reload data</button></span></div>
-  <div class="f" id="paceBox">Rest-of-month pace vs MTD<span><input type="range" id="pace" min="40" max="130" value="80"><output id="paceO"></output></span></div>
- </div>
+ <header class="head">
+  <div class="head-l">
+   <div class="eyebrow">India auto · registrations and dispatches</div>
+   <h1>Vahan: Plant to Plate</h1>
+   <div class="asof" id="asof"></div>
+  </div>
+  <div class="head-r">
+   <div class="fresh" id="fresh"></div>
+   <div class="datactl"><span id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#898781;display:inline-block"></span><button type="button" class="reset" id="liveBtn">Reload data</button></div>
+  </div>
+ </header>
  <nav class="tabs" id="tabs" aria-label="Pages"><button type="button" data-tab="dash" aria-pressed="true">Dashboard</button><button type="button" data-tab="compare" aria-pressed="false">Compare companies</button></nav>
+ <section class="ctlpanel" id="ctlpanel" aria-label="Filters">
+  <div class="crow" id="segBox"><div class="clabel">Segment</div><div class="seg" id="segBtns"></div></div>
+  <div class="crow" id="oemBox"><div class="clabel">Company</div><div class="cbody"><select id="oemSel"></select><button type="button" class="reset" id="rst" hidden>Show all</button></div></div>
+  <div class="crow" id="paceBox"><div class="clabel">Rest-of-month pace</div><div class="cbody"><input type="range" id="pace" min="40" max="130" value="100" aria-label="Rest-of-month pace"><output id="paceO"></output><span class="hint">against the month-to-date daily average; used to project the month in progress</span></div></div>
+ </section>
  <div class="pane" id="tab-dash">
  <div class="kpis" id="kpis"></div>
  <div class="cav" id="cav"></div>
@@ -256,7 +281,7 @@ const fade=(name,hex)=>(st.oem==="All"||st.oem===name)?hex:hex+"55";
 function render(){
   theme();
   const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";$("groO").textContent=pct(c.gro*100,0);$("openO").textContent=c.open+" days";$("ndO").textContent=pct(c.nd*100,0);$("thrO").textContent="±"+Math.round(c.thr*100)+"%";
-  $("paceBox").hidden=!INPROG();
+  $("paceBox").hidden=!INPROG();syncPanel();
   $("m1").setAttribute("aria-pressed",st.c3==="v");$("m2").setAttribute("aria-pressed",st.c3==="s");
   $("asof").textContent="All-India · from the factory gate (NSE dispatch filings) to the number plate (official VAHAN registrations)";freshness();
   const raw=series(),a=full(raw),label=st.oem==="All"?SEGS[st.seg]:st.oem+" ("+SEGU[st.seg]+")";
@@ -579,11 +604,12 @@ $("liveBtn").onclick=()=>reload(true);
 setInterval(()=>{if(!document.hidden)reload()},15*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)reload()});
 
+function syncPanel(){$("ctlpanel").hidden=["segBox","oemBox","paceBox"].every(i=>$(i).hidden)}
 // two pages: the dashboard and the company comparison (the address ends in #compare for the second)
 function showTab(t,push){
   const cmpOn=t==="compare";
   $("tab-dash").hidden=cmpOn;$("tab-compare").hidden=!cmpOn;
-  $("segBox").hidden=cmpOn;$("oemBox").hidden=cmpOn;
+  $("segBox").hidden=cmpOn;$("oemBox").hidden=cmpOn;syncPanel();
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t));
   if(push!==false)history.replaceState(null,"",cmpOn?"#compare":location.pathname+location.search);
   if(!DATA)return;
