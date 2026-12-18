@@ -130,23 +130,23 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
  <div class="kpis" id="kpis"></div>
  <div class="cav" id="cav"></div>
  <div class="grid">
-  <div class="card" style="grid-column:1/-1">
+  <div class="card">
    <h2>Registrations per month <span>last 24 months</span></h2>
    <div class="legend" id="lg2"></div><div class="cv" style="height:250px"><canvas id="b1" role="img" aria-label="Registrations per month"></canvas></div>
    <h3>3-month trailing YoY</h3>
    <div class="cv" style="height:290px"><canvas id="b2" role="img" aria-label="3 month trailing YoY"></canvas></div>
    <p class="read" id="r2"></p>
   </div>
-  <div class="card" style="grid-column:1/-1">
+  <div class="card">
    <h2>Dispatches <span id="t7">listed companies</span></h2>
    <div class="ctl"><div class="seg" id="dmode"><button type="button" data-m="both" aria-pressed="true">Domestic + exports</button><button type="button" data-m="dom" aria-pressed="false">Domestic</button><button type="button" data-m="exp" aria-pressed="false">Exports</button></div><span class="hint" id="dnote"></span></div>
    <div class="legend" id="lg7"></div>
-   <div class="cv" style="height:340px"><canvas id="g1" role="img" aria-label="Monthly dispatches"></canvas></div>
+   <div class="cv" style="height:300px"><canvas id="g1" role="img" aria-label="Monthly dispatches"></canvas></div>
    <h3 id="g2t">Year on year</h3>
-   <div class="cv" style="height:220px"><canvas id="g2" role="img" aria-label="Dispatch growth year on year"></canvas></div>
+   <div class="cv" style="height:200px"><canvas id="g2" role="img" aria-label="Dispatch growth year on year"></canvas></div>
    <p class="read" id="r7"></p>
    <h3 id="g3t">Dispatch to retail ratio</h3>
-   <div class="cv" style="height:240px"><canvas id="g3" role="img" aria-label="Domestic dispatches divided by registrations, three month"></canvas></div>
+   <div class="cv" style="height:220px"><canvas id="g3" role="img" aria-label="Domestic dispatches divided by registrations, three month"></canvas></div>
    <p class="read" id="r8"></p>
   </div>
   <div class="card">
@@ -378,7 +378,7 @@ function dispatchPanel(){
   legend("lg7",layers.map(l=>[l.label,l.color,l.pick]),true);
   const tot=lab.map((_,i)=>{let t=0,any=false;layers.forEach(l=>{if(l.data[i]!=null){t+=l.data[i];any=true}});return any?t:null});
   const ma=tot.map((_,i)=>i<2||[tot[i],tot[i-1],tot[i-2]].some(v=>v==null)?null:(tot[i]+tot[i-1]+tot[i-2])/3);
-  const top={id:"top",afterDatasetsDraw(ch){if(ch.chartArea.width/lab.length<34)return;const c=ch.ctx;c.save();c.textAlign="center";c.fillStyle=T.t;c.font="500 10px Inter, sans-serif";
+  const top={id:"top",afterDatasetsDraw(ch){if(ch.chartArea.width/lab.length<30)return;const c=ch.ctx;c.save();c.textAlign="center";c.fillStyle=T.t;c.font="500 10px Inter, sans-serif";
     lab.forEach((_,i)=>{if(tot[i]==null)return;let y=1e9,x=0;ch.data.datasets.forEach((d,di)=>{if(d.type==="line")return;const e=ch.getDatasetMeta(di).data[i];if(e&&e.y<y){y=e.y;x=e.x}});if(y<1e9)c.fillText(fmt(tot[i]),x,y-4)});c.restore()}};
   const ds=layers.map(l=>({type:"bar",label:l.label,data:l.data,backgroundColor:l.color,stack:"s",maxBarThickness:36,borderSkipped:false}));
   ds.push({type:"line",label:"3-month average",data:ma,borderColor:VIO,borderWidth:2.2,pointRadius:0,tension:.25,spanGaps:false,order:0});
