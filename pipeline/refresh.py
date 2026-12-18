@@ -322,6 +322,96 @@ def cmd_output(args):
         json.dump(store, f, indent=1)
 
 
+# ---------------------------------------------------------------- Exports, from the same sales filings
+# Some companies state exports outright; for the others exports are total output less the domestic figure (see cmd_publish).
+def p_x_bajaj2w(t, t1):
+    ms = re.findall(r"EXPORTS\s+([\d,]+)", t)
+    return [n(ms[0])] if ms else []
+
+
+def p_x_bajaj3w(t, t1):
+    ms = re.findall(r"EXPORTS\s+([\d,]+)", t)
+    return [n(ms[1])] if len(ms) > 2 else []
+
+
+def p_x_maruti(t, t1):
+    m = re.search(r"Total Export Sales\s+([\d,]+)", t1)
+    return [n(m.group(1))] if m else []
+
+
+def p_x_tatapv(t, t1):
+    m = re.search(r"PV IB\s+([\d,]+)", t1)
+    return [n(m.group(1))] if m else []
+
+
+def p_x_tatacv(t, t1):
+    m = re.search(r"CV IB\s+([\d,]+)", t1) or re.search(r"International Business\s+([\d,]+)", t1)
+    return [n(m.group(1))] if m else []
+
+
+def p_x_al(t, t1):
+    m = re.search(r"DOMESTIC.*?Total Vehicles ([\d,]+).*?Total Vehicles ([\d,]+)", t1)
+    return [n(m.group(2)) - n(m.group(1))] if m else []
+
+
+def p_x_vecv(t, t1):
+    if "Eicher Trucks" not in t1:
+        return []
+    m = re.search(r"Total Exports\s+([\d,]+)", t1)
+    return [n(m.group(1))] if m else []
+
+
+EXPORTS = {
+    ("2W", "Bajaj"): (["BAJAJ-AUTO"], p_x_bajaj2w), ("3W", "Bajaj"): (["BAJAJ-AUTO"], p_x_bajaj3w),
+    ("CAR", "Maruti Suzuki"): (["MARUTI"], p_x_maruti), ("CAR", "Tata Motors"): (["TMPV"], p_x_tatapv),
+    ("CV", "Tata Motors"): (["TMCV", "TMPV"], p_x_tatacv), ("CV", "Ashok Leyland"): (["ASHOKLEY"], p_x_al),
+    ("CV", "VECV"): (["EICHERMOT"], p_x_vecv),
+}
+# exports = total output less domestic, for companies whose total is already collected (output.json)
+DERIVED = {("2W", "Hero MotoCorp"): "Hero MotoCorp", ("2W", "TVS"): "TVS", ("2W", "Royal Enfield"): "Royal Enfield",
+           ("CAR", "Hyundai"): "Hyundai", ("CAR", "Mahindra"): "Mahindra (SUVs)"}
+
+
+def cmd_exports(args):
+    path = os.path.join(DATA, "exports.json")
+    store = json.load(open(path)) if os.path.exists(path) else {}
+    y, m = map(int, args.month.split("-"))
+    fy, fm = (y + 1, 1) if m == 12 else (y, m + 1)
+    d1, d2 = f"01-{fm:02d}-{fy}", f"07-{fm:02d}-{fy}"
+    disp = load("dispatch.json")
+    os.makedirs(CACHE, exist_ok=True)
+    for (seg, name), (syms, parser) in EXPORTS.items():
+        ser = store.setdefault(seg, {}).setdefault(name, {})
+        items = [x for sym in syms for x in nse_list(sym, d1, d2)]
+        files = sorted({(x["an_dt"][:11], x["attchmntFile"]) for x in items
+                        if (x.get("attchmntFile") or "").endswith(".pdf") and not re.search(r"transcript|newspaper|investor|analyst|ESOP|Reg74|Allot", x["attchmntFile"], re.I)})
+        dom = disp.get(seg, {}).get(name, {}).get(args.month)
+        found = None
+        for day, u in files:
+            fn = os.path.join(CACHE, u.split("/")[-1])
+            if not os.path.exists(fn) or os.path.getsize(fn) < 1000:
+                curl(u, out=fn)
+            try:
+                t = pdf_text(fn)
+            except Exception:
+                continue
+            for c in parser(t, re.sub(r"\s+", " ", t)):
+                # exports can be small or large but never more than a few times the domestic figure
+                if dom and not (0 <= c <= dom * 3):
+                    continue
+                found = (c, u.split("/")[-1])
+                break
+            if found:
+                break
+        if found:
+            ser[args.month] = found[0]
+            print(f"{seg} {name:15} {found[0]:>8}  ok  {found[1]}")
+        else:
+            print(f"{seg} {name:15} {'None':>8}  MISSING ({len(files)} filings checked)")
+    with open(path, "w") as f:
+        json.dump(store, f, indent=1)
+
+
 # ---------------------------------------------------------------- Registrations: the official VAHAN dashboard
 PORTAL = "https://vahan.parivahan.gov.in/vahan4dashboard/vahan/view/reportview.xhtml"
 # Segments are defined with the dashboard's own filters. `cats` are Vehicle Category codes, `classes` Vehicle Class ids,
@@ -539,6 +629,30 @@ def cmd_publish(args):
     print("published data/dispatch.json (to", months[-1] + ")")
     with open(os.path.join(PUB, "dispatch_status.json"), "w") as f:
         json.dump({"checked": dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "months_to": months[-1]}, f)
+    # exports per company and month: stated in the filing, or total output less the domestic figure
+    xp = os.path.join(DATA, "exports.json")
+    xs = json.load(open(xp)) if os.path.exists(xp) else {}
+    op0 = os.path.join(DATA, "output.json")
+    outs = json.load(open(op0))["series"] if os.path.exists(op0) else {}
+    expo = {}
+    for seg, oems in disp.items():
+        expo[seg] = {}
+        for name in oems:
+            vals = []
+            for m in months:
+                v = (xs.get(seg, {}).get(name, {}) or {}).get(m)
+                key = DERIVED.get((seg, name))
+                if v is None and key:
+                    tot = (outs.get(key) or {}).get(m)
+                    dom = oems[name].get(m)
+                    if tot is not None and dom is not None and tot >= dom:
+                        v = tot - dom
+                vals.append(v)
+            if any(x is not None for x in vals):
+                expo[seg][name] = vals
+    with open(os.path.join(PUB, "exports.json"), "w") as f:
+        json.dump({"months": months, "EXP": expo}, f, separators=(",", ":"))
+    print("published data/exports.json")
     op = os.path.join(DATA, "output.json")
     if os.path.exists(op):
         o = json.load(open(op))
@@ -555,6 +669,7 @@ def main():
     a = sp.add_parser("portal"); a.add_argument("--full", action="store_true"); a.add_argument("--segments", nargs="*")
     b = sp.add_parser("dispatch"); b.add_argument("month", help="report month, e.g. 2026-11")
     o = sp.add_parser("output"); o.add_argument("month", help="report month, e.g. 2026-11")
+    x = sp.add_parser("exports"); x.add_argument("month", help="report month, e.g. 2026-11")
     pu = sp.add_parser("publish"); pu.add_argument("--only", choices=["all", "registrations", "dispatch"], default="all")
     args = ap.parse_args()
     if args.cmd == "portal":
@@ -563,6 +678,8 @@ def main():
         cmd_dispatch(args)
     elif args.cmd == "output":
         cmd_output(args)
+    elif args.cmd == "exports":
+        cmd_exports(args)
     elif args.cmd == "publish":
         cmd_publish(args)
 

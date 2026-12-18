@@ -157,28 +157,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
    <div class="cv" style="height:420px"><canvas id="d" role="img" aria-label="December registrations and scenarios"></canvas></div>
    <p class="read" id="r4"></p>
   </div>
-  <div class="card">
-   <h2>Monthly domestic dispatches <span id="t7">listed companies</span></h2>
+  <div class="card" style="grid-column:1/-1">
+   <h2>Dispatches <span id="t7">listed companies</span></h2>
+   <div class="ctl"><div class="seg" id="dmode"><button type="button" data-m="both" aria-pressed="true">Domestic + exports</button><button type="button" data-m="dom" aria-pressed="false">Domestic</button><button type="button" data-m="exp" aria-pressed="false">Exports</button></div><span class="hint" id="dnote"></span></div>
    <div class="legend" id="lg7"></div>
-   <div class="cv" style="height:320px"><canvas id="g1" role="img" aria-label="Monthly domestic dispatches by company"></canvas></div>
-   <h3 id="g2t">Year on year, listed companies combined</h3>
-   <div class="cv" style="height:230px"><canvas id="g2" role="img" aria-label="Dispatch growth year on year"></canvas></div>
+   <div class="cv" style="height:340px"><canvas id="g1" role="img" aria-label="Monthly dispatches"></canvas></div>
+   <h3 id="g2t">Year on year</h3>
+   <div class="cv" style="height:220px"><canvas id="g2" role="img" aria-label="Dispatch growth year on year"></canvas></div>
    <p class="read" id="r7"></p>
-  </div>
-  <div class="card">
-   <h2>Domestic dispatch minus registrations <span id="t5">listed companies</span></h2>
-   <div class="legend" id="lg5"></div>
-   <h3>Combined, in units (stacked by company)</h3>
-   <div class="cv" style="height:300px"><canvas id="e1" role="img" aria-label="Stacked gap in units"></canvas></div>
-   <h3>Each company's gap as a percent of its own registrations</h3>
-   <div class="cv" style="height:300px"><canvas id="e2" role="img" aria-label="Gap as percent of registrations"></canvas></div>
-   <p class="read" id="r5"></p>
-  </div>
-  <div class="card">
-   <h2>Implied dealer stock, days of retail <span>double-click a bar or name to isolate</span></h2>
-   <div class="ctl"><label>Opening stock <input type="range" id="open" min="10" max="60" value="30"><output id="openO"></output></label><label>Next-month dispatch vs last <input type="range" id="nd" min="-40" max="20" value="-10"><output id="ndO"></output></label><label>Flag beyond <input type="range" id="thr" min="10" max="50" step="5" value="25"><output id="thrO"></output></label></div>
-   <div class="legend" id="lg6"></div><div class="cv" style="height:440px"><canvas id="f" role="img" aria-label="Implied dealer stock in days"></canvas></div>
-   <p class="read" id="r6"></p>
   </div>
  </div>
  </div>
@@ -211,7 +197,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
-let DATA,AS_OF,DISP,DM,M,PARTIAL=null,CAP=null,OUTP=null,STATUS=null,DSTAT=null,FETCHED="",BUILT="",reloadMsg="";
+let DATA,AS_OF,DISP,DM,M,PARTIAL=null,EXPD=null,CAP=null,OUTP=null,STATUS=null,DSTAT=null,FETCHED="",BUILT="",reloadMsg="";
 const SEGS={"2W":"Two-wheelers","E2W":"Electric 2W","CAR":"Cars","CV":"Commercial","3W":"Three-wheelers"};
 let MTD_DAYS,NOVD,N0,LY,LM,liveBusy=false;
 function epoch(){MTD_DAYS=AS_OF.days_done;NOVD=AS_OF.days_in_month;N0=M.length-1;[LY,LM]=M[N0].split("-").map(Number)}
@@ -245,7 +231,7 @@ const PNAME=()=>st.oem==="All"?"T":st.oem;
 const partVal=()=>PARTIAL&&PARTIAL.data[st.seg]&&PARTIAL.data[st.seg][PNAME()]!=null?PARTIAL.data[st.seg][PNAME()]:null;
 const partLabel=()=>{const [y,m]=PARTIAL.month.split("-");return MN[m-1]+" "+y.slice(2)};
 function series(){const s=DATA[st.seg];return st.oem==="All"?s.T:s[st.oem]}
-function ctl(){return{pace:+$("pace").value/100,gro:+$("gro").value/100,open:+$("open").value,nd:+$("nd").value/100,thr:+$("thr").value/100}}
+function ctl(){return{pace:+$("pace").value/100,gro:+$("gro").value/100}}
 function proj(arr){const c=ctl(),mtd=arr[N0];return mtd+(NOVD-MTD_DAYS)*(mtd/MTD_DAYS)*c.pace}
 function full(arr){const a=arr.slice();a[N0]=proj(arr);return a}
 const sumWin=(a,y,ms)=>ms.reduce((s,m)=>s+a[ix(y,m)],0);
@@ -259,7 +245,7 @@ function initCtl(){
 $("segBtns").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.seg=b.dataset.s;st.oem="All";initCtl();setGroDefault();render()};
 $("oemSel").onchange=e=>pick(e.target.value);
 $("rst").onclick=()=>pick("All");
-["pace","gro","open","nd","thr"].forEach(id=>$(id).addEventListener("input",render));
+["pace","gro"].forEach(id=>$(id).addEventListener("input",render));
 $("m1").onclick=()=>{st.c3="v";render()};$("m2").onclick=()=>{st.c3="s";render()};
 function pick(n){const ok=n in DATA[st.seg]&&n!=="T";st.oem=(!ok||n===st.oem)?"All":n;$("oemSel").value=st.oem;$("rst").hidden=st.oem==="All";setGroDefault();render()}
 function setGroDefault(){const a=full(series());const w=[LM-2,LM-1,LM];const gr=sumWin(a,LY,w)/sumWin(a,LY-1,w)-1;$("gro").value=Math.max(-20,Math.min(40,Math.round(gr*100)))}
@@ -282,7 +268,7 @@ const fade=(name,hex)=>(st.oem==="All"||st.oem===name)?hex:hex+"55";
 
 function render(){
   theme();
-  const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";$("groO").textContent=pct(c.gro*100,0);$("openO").textContent=c.open+" days";$("ndO").textContent=pct(c.nd*100,0);$("thrO").textContent="±"+Math.round(c.thr*100)+"%";
+  const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";$("groO").textContent=pct(c.gro*100,0);
   $("paceBox").hidden=!(INPROG()&&CUR!=="capacity");syncPanel();
   $("m1").setAttribute("aria-pressed",st.c3==="v");$("m2").setAttribute("aria-pressed",st.c3==="s");
   $("asof").textContent="All-India · from the factory gate (NSE dispatch filings) to the number plate (official VAHAN registrations)";freshness();
@@ -290,7 +276,7 @@ function render(){
   $("t1").textContent=label;
   kpis(a,raw,c);
   $("cav").innerHTML=st.seg==="E2W"?`<b>Electric two-wheelers.</b> Registrations are battery-electric two-wheelers (pure EV and battery-operated fuel types) from the official VAHAN dashboard, month by month, by maker. Dispatch charts are not loaded for this segment yet, because several makers (Bajaj, Ola) do not report electric dispatches separately.`:`<b>Domestic only.</b> Dispatch bars exclude exports and are set against Vahan retail registrations, so the comparison is like for like. Export share of total dispatches: ${EXPORTS[st.seg]}.`;
-  chart1(a);chart2(a);chart3();chart4(a,c);dispTrend();dispCharts(c);if(!$("tab-compare").hidden)compare();if(!$("tab-cap").hidden)capacity();
+  chart1(a);chart2(a);chart3();chart4(a,c);dispatchPanel();if(!$("tab-compare").hidden)compare();if(!$("tab-cap").hidden)capacity();
   $("foot").innerHTML=`<b>Sources.</b> Registrations: the official VAHAN dashboard (vahan.parivahan.gov.in, Ministry of Road Transport and Highways), all-India, by maker, month by month; the page loads the latest pull every time it opens. Segments follow the dashboard's own filters: two-wheelers are the three two-wheeler vehicle categories; electric two-wheelers are those with the pure-EV or battery-operated fuel types; cars are Motor Car, Motor Cab and Maxi Cab; commercial are goods carriers, articulated vehicles and buses; three-wheelers are the three three-wheeler categories. Recent months are restated upward as late registrations sync, so the current month is conservative. Dispatches: domestic sales from each company's monthly sales filing on NSE, Apr 2025 onward. Honda, Kia, Toyota, Suzuki Motorcycle and TVS three-wheelers are left out of the dispatch charts; their registrations still appear. Mahindra commercial dispatches are its LCV lines (under 2T and 2-3.5T). <b>Capacity.</b> Capacity figures and the constraint statements are taken from each company\'s annual report, investor presentation or earnings-call transcript filed on NSE; the table lists the document, filing date and PDF page for every one. They are management statements and differ in what they count, so treat utilisation as a guide. Output is total dispatches or production from NSE sales filings; Vahan registrations stand in for Ather and Ola Electric. <b>Reading the stock chart.</b> It is a running sum of domestic dispatches minus registrations from an assumed opening stock, so definitional gaps accumulate: read the swings and direction more than the level. High and low flags compare each month with the trailing six-month average. Tata Motors figures before Oct 2025 are the passenger-vehicle line of the pre-demerger company. The seasonality, YoY and December sections are written around the latest month as the month in progress.`;
 }
 
@@ -382,28 +368,60 @@ function chart4(a,c){
 }
 
 
-// monthly domestic dispatches, on their own
-function dispTrend(){
+// Dispatches: one company at a time (or the listed companies together), domestic and exports layered, with a toggle
+st.dmode="both";
+document.querySelectorAll("#dmode button").forEach(b=>b.onclick=()=>{st.dmode=b.dataset.m;dispatchPanel()});
+function dispatchPanel(){
   const D0=DISP[st.seg];
-  if(!D0){["g1","g2"].forEach(kill);$("lg7").innerHTML="";$("r7").textContent="No domestic dispatch series is loaded for this segment yet.";$("t7").textContent="";return}
-  const names=Object.keys(D0),lab=DM.map(m=>{const [y,mo]=m.split("-");return MN[mo-1]+" "+y.slice(2)}),n=DM.length;
+  document.querySelectorAll("#dmode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===st.dmode));
+  if(!D0){["g1","g2"].forEach(kill);$("lg7").innerHTML="";$("dnote").textContent="";$("t7").textContent="";$("r7").textContent="No dispatch series is loaded for this segment yet.";return}
+  const names=Object.keys(D0),n=DM.length,lab=DM.map(m=>{const [y,mo]=m.split("-");return MN[mo-1]+" "+y.slice(2)});
   const sel=st.oem!=="All"&&D0[st.oem]?st.oem:null;
+  const EX=(EXPD&&EXPD.EXP&&EXPD.EXP[st.seg])||{};
+  const exOf=nm=>{const a=EX[nm];if(!a||!EXPD.months)return null;return DM.map(m=>{const i=EXPD.months.indexOf(m);return i>=0?a[i]:null})};
+  const complete=a=>a&&a.every(v=>v!=null);
   $("t7").textContent=sel||"listed companies";
-  const bc=nm=>(!sel||sel===nm)?colOf(nm):colOf(nm)+"55";
-  const tot=lab.map((_,i)=>names.reduce((s,nm)=>s+D0[nm].d[i],0)),shown=lab.map((_,i)=>sel?D0[sel].d[i]:tot[i]);
-  legend("lg7",names.map(nm=>[nm,colOf(nm),true]),true);
-  const top={id:"top",afterDatasetsDraw(ch){const c=ch.ctx;if(ch.chartArea.width/lab.length<34)return;c.save();c.textAlign="center";c.fillStyle=T.t;c.font="500 10px Inter, sans-serif";
-    lab.forEach((_,i)=>{const top=Math.min(...ch.data.datasets.map((_,di)=>ch.getDatasetMeta(di).data[i]?ch.getDatasetMeta(di).data[i].y:1e9));c.fillText(fmt(tot[i]),ch.getDatasetMeta(0).data[i].x,top-4)});c.restore()}};
-  mk("g1",{type:"bar",data:{labels:lab,datasets:names.map(nm=>({label:nm,data:D0[nm].d,backgroundColor:bc(nm),stack:"s",maxBarThickness:34,borderSkipped:false}))},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{itemSort:(x,y)=>y.datasetIndex-x.datasetIndex,callbacks:{label:x=>` ${x.dataset.label}: ${fl(x.parsed.y)}`,footer:x=>"Total: "+fl(tot[x[0].dataIndex])}}},scales:{x:Object.assign({stacked:true},axr()),y:ax({stacked:true,ticks:{color:T.t,maxTicksLimit:7,callback:v=>fmt(v)}})}},plugins:[top]});
+  let mode=st.dmode,notes=[],layers=[];
+  if(sel){
+    const dm=D0[sel].d,ex=exOf(sel),col=colOf(sel);
+    if(!ex){if(mode!=="dom")notes.push(`${sel} does not report exports separately in its filings, so only domestic dispatches are shown.`);mode="dom"}
+    else if(!complete(ex))notes.push("Some months have no export figure, because the filing does not give a clean one.");
+    layers=mode==="both"?[{label:"Domestic",data:dm,color:col},{label:"Exports",data:ex,color:col+"77"}]:mode==="dom"?[{label:"Domestic",data:dm,color:col}]:[{label:"Exports",data:ex,color:col}];
+  }else{
+    const withEx=names.filter(nm=>complete(exOf(nm))),without=names.filter(nm=>!withEx.includes(nm));
+    if(mode==="dom")layers=names.map(nm=>({label:nm,data:D0[nm].d,color:colOf(nm),pick:true}));
+    else if(mode==="exp"){layers=withEx.map(nm=>({label:nm,data:exOf(nm),color:colOf(nm),pick:true}));if(without.length)notes.push(`Not shown, no clean export figure: ${without.join(", ")}.`)}
+    else{
+      const dt=lab.map((_,i)=>withEx.reduce((t,nm)=>t+D0[nm].d[i],0)),et=lab.map((_,i)=>withEx.reduce((t,nm)=>t+exOf(nm)[i],0));
+      layers=[{label:"Domestic",data:dt,color:"#2a78d6"},{label:"Exports",data:et,color:"#2a78d677"}];
+      notes.push(`Both layers cover ${withEx.join(", ")}`+(without.length?`; ${without.join(", ")} do not report exports separately.`:"."));
+    }
+  }
+  $("dnote").textContent=notes.join(" ");
+  legend("lg7",layers.map(l=>[l.label,l.color,l.pick]),true);
+  const tot=lab.map((_,i)=>{let t=0,any=false;layers.forEach(l=>{if(l.data[i]!=null){t+=l.data[i];any=true}});return any?t:null});
+  const ma=tot.map((_,i)=>i<2||[tot[i],tot[i-1],tot[i-2]].some(v=>v==null)?null:(tot[i]+tot[i-1]+tot[i-2])/3);
+  const top={id:"top",afterDatasetsDraw(ch){if(ch.chartArea.width/lab.length<34)return;const c=ch.ctx;c.save();c.textAlign="center";c.fillStyle=T.t;c.font="500 10px Inter, sans-serif";
+    lab.forEach((_,i)=>{if(tot[i]==null)return;let y=1e9,x=0;ch.data.datasets.forEach((d,di)=>{if(d.type==="line")return;const e=ch.getDatasetMeta(di).data[i];if(e&&e.y<y){y=e.y;x=e.x}});if(y<1e9)c.fillText(fmt(tot[i]),x,y-4)});c.restore()}};
+  const ds=layers.map(l=>({type:"bar",label:l.label,data:l.data,backgroundColor:l.color,stack:"s",maxBarThickness:36,borderSkipped:false}));
+  ds.push({type:"line",label:"3-month average",data:ma,borderColor:VIO,borderWidth:2.2,pointRadius:0,tension:.25,spanGaps:false,order:0});
+  mk("g1",{data:{labels:lab,datasets:ds},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{itemSort:(x,y)=>y.datasetIndex-x.datasetIndex,callbacks:{label:x=>x.parsed.y==null?null:` ${x.dataset.label}: ${fl(x.parsed.y)}`,footer:x=>tot[x[0].dataIndex]==null?"":"Total: "+fl(tot[x[0].dataIndex])}}},scales:{x:Object.assign({stacked:true},axr()),y:ax({stacked:true,beginAtZero:true,ticks:{color:T.t,maxTicksLimit:7,callback:v=>fmt(v)}})}},plugins:[top]});
   dbl("g1",names);
-  const idx=[];for(let i=12;i<n;i++)idx.push(i);
-  $("g2t").textContent=sel?`Year on year, ${sel}`:"Year on year, listed companies combined";
-  const yo=idx.map(i=>(shown[i]/shown[i-12]-1)*100);
-  const sc=v=>v>=0?POS:NEG;
+  legend("lg7",[...layers.map(l=>[l.label,l.color,l.pick]),["3-month average",VIO]],true);
+  const idx=[];for(let i=12;i<n;i++)if(tot[i]!=null&&tot[i-12]!=null)idx.push(i);
+  const what=mode==="exp"?"exports":mode==="dom"?"domestic dispatches":"domestic plus exports";
+  $("g2t").textContent=`Year on year, ${sel||"listed companies"}: ${what}`;
+  const yo=idx.map(i=>(tot[i]/tot[i-12]-1)*100),sc=v=>v>=0?POS:NEG;
   const pl={id:"pl",afterDatasetsDraw(ch){ch.getDatasetMeta(0).data.forEach((b,k)=>pill(ch.ctx,pct(yo[k],0),b.x,(yo[k]>=0?b.y:ch.scales.y.getPixelForValue(0))-6,sc(yo[k])))}};
-  mk("g2",{type:"bar",data:{labels:idx.map(i=>lab[i]),datasets:[{data:yo,backgroundColor:yo.map(sc),borderRadius:3,maxBarThickness:46}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:22}},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>" "+pct(x.parsed.y),afterBody:x=>{const i=idx[x[0].dataIndex];return names.map(nm=>` ${nm}: ${pct((D0[nm].d[i]/D0[nm].d[i-12]-1)*100,0)}`)}}}},scales:{x:axx({autoSkip:false}),y:ax({ticks:{color:T.t,maxTicksLimit:6,callback:v=>v+"%"}})}},plugins:[zeroLine,pl]});
-  const last=n-1,pk=shown.indexOf(Math.max(...shown));
-  $("r7").innerHTML=`<b>${sel||"Listed companies"}:</b> <b>${fmt(shown[last])}</b> dispatched domestically in ${lab[last]}, ${pct(yo[yo.length-1],0)} on a year earlier; best month in the window ${lab[pk]} at ${fmt(shown[pk])}. Dispatches are domestic only; exports are excluded.`;
+  mk("g2",{type:"bar",data:{labels:idx.map(i=>lab[i]),datasets:[{data:yo,backgroundColor:yo.map(sc),borderRadius:3,maxBarThickness:46}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:22}},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>" "+pct(x.parsed.y)}}},scales:{x:axx({autoSkip:false}),y:ax({ticks:{color:T.t,maxTicksLimit:6,callback:v=>v+"%"}})}},plugins:[zeroLine,pl]});
+  // a plain-language read of the trend
+  const last=n-1;
+  const dShow=layers.find(l=>l.label==="Domestic"),xShow=layers.find(l=>l.label==="Exports");
+  let txt=`<b>${sel||"Listed companies"}:</b> ${fmt(tot[last])} in ${lab[last]}`;
+  if(idx.length)txt+=`, ${pct(yo[yo.length-1],0)} on a year earlier`;
+  if(ma[last]!=null&&ma[last-3]!=null)txt+=`. The 3-month average is ${fmt(ma[last])}, ${ma[last]>=ma[last-3]?"up":"down"} ${Math.abs((ma[last]/ma[last-3]-1)*100).toFixed(0)}% on three months ago`;
+  if(dShow&&xShow&&dShow.data[last]!=null&&xShow.data[last]!=null)txt+=`. Exports are ${(xShow.data[last]/tot[last]*100).toFixed(0)}% of the month`;
+  $("r7").innerHTML=txt+".";
 }
 
 // capacity versus output: official capacity statements (data/capacity.json) against monthly output (data/output.json)
@@ -446,53 +464,6 @@ function capacity(){
   $("captbl").innerHTML=`<table><thead><tr><th>Company</th><th>Capacity now</th><th>What it counts</th><th>Last 3 months</th><th>Management view</th><th>What they said</th><th>Official sources</th></tr></thead><tbody>${rows.map(c=>{const cp=nowCap(c);const h=c.history&&c.history.length?c.history[c.history.length-1]:null;
    return `<tr><td><b>${c.name}</b></td><td class="n">${cp?fmt(cp)+" a year<br>("+fmt(cp/12)+" a month)":"not found"}${h&&h.note?`<br><span style="color:var(--mut)">${h.note}</span>`:""}${c.planned?`<br><span style="color:var(--mut)">Plan: ${c.planned}</span>`:""}</td><td>${c.measure}</td><td class="n">${c.avg3!=null?`<span class="pillv" style="background:${utColor(c.avg3)}">${c.avg3.toFixed(0)}%</span><br>${utWord(c.avg3)}`:"n/a"}</td><td><span class="pillv" style="background:${viewColor[c.view]||"#898781"}">${c.view}</span></td><td>${(c.evidence||[]).map(e=>`${e.text} <span style="color:var(--mut)">(p. ${e.page})</span>`).join("<br>")||"-"}</td><td>${(c.sources||[]).map(link).join("")||"none found"}</td></tr>`}).join("")}</tbody></table>`;
 }
-
-// 5 and 6. dispatch charts
-function dispCharts(c){
-  const D0=DISP[st.seg];
-  if(!D0){["e1","e2","f"].forEach(kill);["lg5","lg6"].forEach(i=>$(i).innerHTML="");$("r5").textContent=$("r6").textContent="No domestic dispatch series is loaded for this segment yet.";return}
-  const names=Object.keys(D0),SM=M[N0],hasScen=DM[DM.length-1]!==SM,I=DM.length,T0=I+(hasScen?1:0);
-  const labAll=[...DM.map(m=>{const [y,mo]=m.split("-");return MN[mo-1]+" "+y.slice(2)}),...(hasScen?[MN[+SM.slice(5)-1]+" "+SM.slice(2,4)+"e"]:[])];
-  const dsp={},reg={},gap={},pc={};
-  names.forEach(n=>{const arr=DATA[st.seg][D0[n].v],d=[...D0[n].d],r=DM.map(m=>arr[M.indexOf(m)]);
-    if(hasScen){d.push(d[I-1]*(1+c.nd));r.push(proj(arr))}
-    dsp[n]=d;reg[n]=r;gap[n]=d.map((x,i)=>x-r[i]);pc[n]=d.map((x,i)=>(x/r[i]-1)*100)});
-  const W=16,S=Math.max(0,T0-W),L=labAll.slice(S),last=L.length-1;
-  const sel=st.oem!=="All"&&D0[st.oem]?st.oem:null,note=(st.oem!=="All"&&!D0[st.oem])?" This company is not on NSE; showing listed companies.":"";
-  $("t5").textContent=sel||"listed companies";
-  const bc=(n,scn)=>(!sel||sel===n)?colOf(n)+(scn?"99":""):colOf(n)+(scn?"33":"55");
-  legend("lg5",[...names.map(n=>[n,colOf(n),true]),["Net total",VIO]].map(i=>i),true);
-  const net=L.map((_,i)=>names.reduce((s,n)=>s+gap[n][i+S],0));
-  const ds=names.map(n=>({type:"bar",label:n,data:gap[n].slice(S),backgroundColor:gap[n].slice(S).map((_,i)=>bc(n,hasScen&&i===last)),borderSkipped:false,maxBarThickness:34,stack:"s"}));
-  ds.push({type:"line",label:"Net total",data:net,showLine:false,pointStyle:"rectRot",pointRadius:5,pointBackgroundColor:VIO,pointBorderColor:"#fff",pointBorderWidth:1.5});
-  const tt=x=>x[0].label+(hasScen&&x[0].dataIndex===last?" (scenario)":"");
-  mk("e1",{data:{labels:L,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{itemSort:(x,y)=>y.datasetIndex-x.datasetIndex,callbacks:{title:tt,label:x=>` ${x.dataset.label}: ${sg(x.parsed.y)}`}}},scales:{x:Object.assign({stacked:true},axr()),y:ax({stacked:true,ticks:{color:T.t,maxTicksLimit:7,callback:v=>(v>0?"+":"")+(v/1e3).toFixed(0)+"k"}})}},plugins:[zeroLine]});
-  mk("e2",{type:"bar",data:{labels:L,datasets:names.map(n=>({label:n,data:pc[n].slice(S),backgroundColor:pc[n].slice(S).map((_,i)=>bc(n,hasScen&&i===last)),borderRadius:2,categoryPercentage:.85,barPercentage:.95}))},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{title:tt,label:x=>` ${x.dataset.label}: ${pct(x.parsed.y,0)}  (${sg(gap[x.dataset.label][x.dataIndex+S])} units)`}}},scales:{x:axr(),y:ax({ticks:{color:T.t,maxTicksLimit:7,callback:v=>(v>0?"+":"")+v+"%"}})}},plugins:[zeroLine]});
-  dbl("e1",names);dbl("e2",names);
-  const i25=labAll.findIndex(x=>x==="Sep 25"),i26=labAll.findIndex(x=>x==="Sep 26");
-  const sumNet=(a,b)=>names.reduce((s,n)=>s+gap[n].slice(a,b).reduce((x,y)=>x+y,0),0);
-  $("r5").innerHTML=`Sep+Oct 2025 netted <b>${fmt(sumNet(i25,i25+2))}</b> across listed companies, Sep+Oct 2026 <b>${fmt(sumNet(i26,i26+2))}</b>. Lighter bars are the scenario month.${note}`;
-
-  // stock in days
-  const first=DM[0],pi=M.indexOf(first)-1,stock={},days={};
-  const dimOfIdx=i=>i<I?dimOf(DM[i]):dimOf(SM);
-  names.forEach(n=>{const arr=DATA[st.seg][D0[n].v];let s=c.open*arr[pi]/dimOf(M[pi]);const sk=[],dy=[];gap[n].forEach((g,i)=>{s+=g;sk.push(s);dy.push(s/(reg[n][i]/dimOfIdx(i)))});stock[n]=sk;days[n]=dy});
-  const tot=[];for(let i=0;i<T0;i++){const s=names.reduce((a,n)=>a+stock[n][i],0),r=names.reduce((a,n)=>a+reg[n][i],0);tot.push(s/(r/dimOfIdx(i)))}
-  const WN=6,flag=(arr,i)=>{const p=arr.slice(Math.max(0,i-WN),i);if(p.length<4)return{avg:null,dev:0,f:0};const avg=p.reduce((x,y)=>x+y,0)/p.length,dev=arr[i]/avg-1;return{avg,dev,f:dev>c.thr?1:dev<-c.thr?-1:0}};
-  const FT=tot.map((_,i)=>flag(tot,i)),FC={};names.forEach(n=>FC[n]=days[n].map((_,i)=>flag(days[n],i)));
-  const HI="#e34948",LO="#2a78d6",hi=[],lo=[];FT.forEach((f,i)=>{if(i>=S){if(f.f>0)hi.push(labAll[i]);if(f.f<0)lo.push(labAll[i])}});
-  legend("lg6",[...names.map(n=>[n,colOf(n),true]),["Combined",VIO],["Trailing 6-month average of combined","transparent",false,`<span style="display:inline-block;width:16px;border-top:2px dashed ${VIO}"></span> Combined, trailing 6-month average`],["High",HI+"44",false,`<span style="display:inline-block;width:12px;height:12px;background:${HI}33;border:1px solid ${HI}"></span> Unusually high`],["Low",LO+"44",false,`<span style="display:inline-block;width:12px;height:12px;background:${LO}33;border:1px solid ${LO}"></span> Unusually low`]],true);
-  const dsf=names.map(n=>({type:"bar",label:n,data:days[n].slice(S),backgroundColor:days[n].slice(S).map((_,i)=>bc(n,hasScen&&i===last)),borderRadius:2,categoryPercentage:.85,barPercentage:.95}));
-  dsf.push({type:"line",label:"Combined",data:tot.slice(S),showLine:false,pointStyle:"rectRot",pointRadius:5,pointBackgroundColor:VIO,pointBorderColor:"#fff",pointBorderWidth:1.5});
-  dsf.push({type:"line",label:"Trailing 6-month average",data:FT.map(f=>f.avg).slice(S),borderColor:VIO,borderDash:[5,4],borderWidth:1.6,pointRadius:0,spanGaps:true});
-  const band={id:"band",beforeDatasetsDraw(ch){const x=ch.scales.x,ar=ch.chartArea,cx=ch.ctx,w=x.getPixelForValue(1)-x.getPixelForValue(0);cx.save();FT.slice(S).forEach((f,i)=>{if(!f.f)return;const px=x.getPixelForValue(i);cx.fillStyle=(f.f>0?HI:LO)+"26";cx.fillRect(px-w/2,ar.top,w,ar.bottom-ar.top);cx.fillStyle=f.f>0?HI:LO;cx.font="500 10px Inter, sans-serif";cx.textAlign="center";cx.fillText(f.f>0?"HIGH":"LOW",px,ar.top+11)});cx.restore()}};
-  const tri={id:"tri",afterDatasetsDraw(ch){const cx=ch.ctx;names.forEach((n,di)=>{ch.getDatasetMeta(di).data.forEach((b,i)=>{const f=FC[n][i+S].f;if(!f)return;cx.save();cx.fillStyle=f>0?HI:LO;cx.font="10px sans-serif";cx.textAlign="center";cx.fillText(f>0?"▲":"▼",b.x,(f>0?b.y:Math.min(b.y,ch.scales.y.getPixelForValue(0)))-3);cx.restore()})})}};
-  mk("f",{data:{labels:L,datasets:dsf},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:6}},interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{filter:x=>x.dataset.label!=="Trailing 6-month average",callbacks:{title:tt,label:x=>{const nm=x.dataset.label,i=x.dataIndex+S;let u="";if(nm in stock){const f=FC[nm][i];u=`  (${fl(stock[nm][i])} units${f.avg?", "+pct(f.dev*100,0)+" vs its avg":""})`}else{const f=FT[i];u=f.avg?`  (${pct(f.dev*100,0)} vs avg ${f.avg.toFixed(0)}d)`:""}return ` ${nm}: ${x.parsed.y.toFixed(0)} days${u}`}}}},scales:{x:axr(),y:ax({ticks:{color:T.t,maxTicksLimit:7,callback:v=>v+"d"},title:{display:true,text:"days of retail",color:T.t}})}},plugins:[band,tri]});
-  dbl("f",names);
-  const ln=sel||"Listed",ser=sel?days[sel]:tot,jl=labAll.findIndex(x=>x==="Oct 25"),jn=labAll.findIndex(x=>x==="Oct 26");
-  $("r6").innerHTML=`<b>${sel||"Listed companies combined"}:</b> ${ser[jl].toFixed(0)} days at end-Oct 2025, <b>${ser[jn].toFixed(0)}</b> at end-Oct 2026.${hasScen?` With next-month dispatch ${pct(c.nd*100,0)} on the last, the scenario month ends at <b>${ser[T0-1].toFixed(0)}</b>.`:""} <span style="color:${HI};font-weight:500">High:</span> ${hi.length?hi.join(", "):"none"}. <span style="color:${LO};font-weight:500">Low:</span> ${lo.length?lo.join(", "):"none"}.`;
-}
-
 
 // compare two companies: volumes and market share
 const cmp={a:"2W|Hero MotoCorp",b:"2W|TVS",mode:"m"};
@@ -554,8 +525,8 @@ function fetchedText(){if(!FETCHED)return "just now";const t=new Date(FETCHED);r
 async function loadData(){
   const q="?t="+Date.now();
   const opt=u=>fetch(u+q).then(x=>x.ok?x.json():null).catch(()=>null);
-  const [r,d,cap,outp,stat,dstat]=await Promise.all([fetch("data/registrations.json"+q).then(x=>{if(!x.ok)throw new Error("registrations "+x.status);return x.json()}),fetch("data/dispatch.json"+q).then(x=>{if(!x.ok)throw new Error("dispatch "+x.status);return x.json()}),opt("data/capacity.json"),opt("data/output.json"),opt("data/status.json"),opt("data/dispatch_status.json")]);
-  CAP=cap;OUTP=outp;STATUS=stat;DSTAT=dstat;
+  const [r,d,cap,outp,stat,dstat,expd]=await Promise.all([fetch("data/registrations.json"+q).then(x=>{if(!x.ok)throw new Error("registrations "+x.status);return x.json()}),fetch("data/dispatch.json"+q).then(x=>{if(!x.ok)throw new Error("dispatch "+x.status);return x.json()}),opt("data/capacity.json"),opt("data/output.json"),opt("data/status.json"),opt("data/dispatch_status.json"),opt("data/exports.json")]);
+  CAP=cap;OUTP=outp;STATUS=stat;DSTAT=dstat;EXPD=expd;
   AS_OF=r.as_of;FETCHED=r.fetched||"";BUILT=r.built||"";
   const {as_of,fetched,built,partial,...rest}=r;DATA=rest;PARTIAL=partial||null;M=DATA.months;DISP=d.DISP;DM=d.months;epoch();
 }
