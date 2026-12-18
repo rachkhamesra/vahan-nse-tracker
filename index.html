@@ -130,12 +130,24 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
  <div class="kpis" id="kpis"></div>
  <div class="cav" id="cav"></div>
  <div class="grid">
-  <div class="card">
+  <div class="card" style="grid-column:1/-1">
    <h2>Registrations per month <span>last 24 months</span></h2>
    <div class="legend" id="lg2"></div><div class="cv" style="height:250px"><canvas id="b1" role="img" aria-label="Registrations per month"></canvas></div>
    <h3>3-month trailing YoY</h3>
    <div class="cv" style="height:290px"><canvas id="b2" role="img" aria-label="3 month trailing YoY"></canvas></div>
    <p class="read" id="r2"></p>
+  </div>
+  <div class="card" style="grid-column:1/-1">
+   <h2>Dispatches <span id="t7">listed companies</span></h2>
+   <div class="ctl"><div class="seg" id="dmode"><button type="button" data-m="both" aria-pressed="true">Domestic + exports</button><button type="button" data-m="dom" aria-pressed="false">Domestic</button><button type="button" data-m="exp" aria-pressed="false">Exports</button></div><span class="hint" id="dnote"></span></div>
+   <div class="legend" id="lg7"></div>
+   <div class="cv" style="height:340px"><canvas id="g1" role="img" aria-label="Monthly dispatches"></canvas></div>
+   <h3 id="g2t">Year on year</h3>
+   <div class="cv" style="height:220px"><canvas id="g2" role="img" aria-label="Dispatch growth year on year"></canvas></div>
+   <p class="read" id="r7"></p>
+   <h3 id="g3t">Dispatch to retail ratio</h3>
+   <div class="cv" style="height:240px"><canvas id="g3" role="img" aria-label="Domestic dispatches divided by registrations, three month"></canvas></div>
+   <p class="read" id="r8"></p>
   </div>
   <div class="card">
    <h2>Seasonality <span id="t1"></span></h2>
@@ -150,24 +162,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
    <div class="ctl"><div class="seg"><button type="button" id="m1" aria-pressed="true">Volume</button><button type="button" id="m2" aria-pressed="false">Share of total</button></div></div>
    <div class="legend" id="lg3"></div><div class="cv" style="height:420px"><canvas id="c" role="img" aria-label="Rolling 12 month registrations by company"></canvas></div>
    <p class="read" id="r3"></p>
-  </div>
-  <div class="card">
-   <h2>December base <span>YoY on each bar</span></h2>
-   <div class="ctl"><label>Base-case Dec YoY <input type="range" id="gro" min="-20" max="40" value="0"><output id="groO"></output></label><span>Bear and bull sit 8 points either side</span></div>
-   <div class="cv" style="height:420px"><canvas id="d" role="img" aria-label="December registrations and scenarios"></canvas></div>
-   <p class="read" id="r4"></p>
-  </div>
-  <div class="card" style="grid-column:1/-1">
-   <h2>Dispatches <span id="t7">listed companies</span></h2>
-   <div class="ctl"><div class="seg" id="dmode"><button type="button" data-m="both" aria-pressed="true">Domestic + exports</button><button type="button" data-m="dom" aria-pressed="false">Domestic</button><button type="button" data-m="exp" aria-pressed="false">Exports</button></div><span class="hint" id="dnote"></span></div>
-   <div class="legend" id="lg7"></div>
-   <div class="cv" style="height:340px"><canvas id="g1" role="img" aria-label="Monthly dispatches"></canvas></div>
-   <h3 id="g2t">Year on year</h3>
-   <div class="cv" style="height:220px"><canvas id="g2" role="img" aria-label="Dispatch growth year on year"></canvas></div>
-   <p class="read" id="r7"></p>
-   <h3 id="g3t">Dispatch to retail ratio</h3>
-   <div class="cv" style="height:240px"><canvas id="g3" role="img" aria-label="Domestic dispatches divided by registrations, three month"></canvas></div>
-   <p class="read" id="r8"></p>
   </div>
  </div>
  </div>
@@ -234,7 +228,7 @@ const PNAME=()=>st.oem==="All"?"T":st.oem;
 const partVal=()=>PARTIAL&&PARTIAL.data[st.seg]&&PARTIAL.data[st.seg][PNAME()]!=null?PARTIAL.data[st.seg][PNAME()]:null;
 const partLabel=()=>{const [y,m]=PARTIAL.month.split("-");return MN[m-1]+" "+y.slice(2)};
 function series(){const s=DATA[st.seg];return st.oem==="All"?s.T:s[st.oem]}
-function ctl(){return{pace:+$("pace").value/100,gro:+$("gro").value/100}}
+function ctl(){return{pace:+$("pace").value/100}}
 function proj(arr){const c=ctl(),mtd=arr[N0];return mtd+(NOVD-MTD_DAYS)*(mtd/MTD_DAYS)*c.pace}
 function full(arr){const a=arr.slice();a[N0]=proj(arr);return a}
 const sumWin=(a,y,ms)=>ms.reduce((s,m)=>s+a[ix(y,m)],0);
@@ -245,13 +239,12 @@ function initCtl(){
   $("oemSel").innerHTML=`<option value="All">All ${SEGS[st.seg].toLowerCase()}</option>`+keys.map(k=>`<option value="${k}">${k}</option>`).join("");
   $("oemSel").value=st.oem;$("rst").hidden=st.oem==="All";
 }
-$("segBtns").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.seg=b.dataset.s;st.oem="All";initCtl();setGroDefault();render()};
+$("segBtns").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.seg=b.dataset.s;st.oem="All";initCtl();render()};
 $("oemSel").onchange=e=>pick(e.target.value);
 $("rst").onclick=()=>pick("All");
-["pace","gro"].forEach(id=>$(id).addEventListener("input",render));
+$("pace").addEventListener("input",render);
 $("m1").onclick=()=>{st.c3="v";render()};$("m2").onclick=()=>{st.c3="s";render()};
-function pick(n){const ok=n in DATA[st.seg]&&n!=="T";st.oem=(!ok||n===st.oem)?"All":n;$("oemSel").value=st.oem;$("rst").hidden=st.oem==="All";setGroDefault();render()}
-function setGroDefault(){const a=full(series());const w=[LM-2,LM-1,LM];const gr=sumWin(a,LY,w)/sumWin(a,LY-1,w)-1;$("gro").value=Math.max(-20,Math.min(40,Math.round(gr*100)))}
+function pick(n){const ok=n in DATA[st.seg]&&n!=="T";st.oem=(!ok||n===st.oem)?"All":n;$("oemSel").value=st.oem;$("rst").hidden=st.oem==="All";render()}
 
 const charts={};
 function mk(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),cfg);return charts[id]}
@@ -271,7 +264,7 @@ const fade=(name,hex)=>(st.oem==="All"||st.oem===name)?hex:hex+"55";
 
 function render(){
   theme();
-  const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";$("groO").textContent=pct(c.gro*100,0);
+  const c=ctl();$("paceO").textContent=Math.round(c.pace*100)+"%";
   $("paceBox").hidden=!(INPROG()&&CUR!=="capacity");syncPanel();
   $("m1").setAttribute("aria-pressed",st.c3==="v");$("m2").setAttribute("aria-pressed",st.c3==="s");
   $("asof").textContent="All-India · from the factory gate (NSE dispatch filings) to the number plate (official VAHAN registrations)";freshness();
@@ -279,7 +272,7 @@ function render(){
   $("t1").textContent=label;
   kpis(a,raw,c);
   $("cav").innerHTML=st.seg==="E2W"?`<b>Electric two-wheelers.</b> Registrations are battery-electric two-wheelers (pure EV and battery-operated fuel types) from the official VAHAN dashboard, month by month, by maker. Dispatch charts are not loaded for this segment yet, because several makers (Bajaj, Ola) do not report electric dispatches separately.`:`<b>Domestic only.</b> Dispatch bars exclude exports and are set against Vahan retail registrations, so the comparison is like for like. Export share of total dispatches: ${EXPORTS[st.seg]}.`;
-  chart1(a);chart2(a);chart3();chart4(a,c);dispatchPanel();if(!$("tab-compare").hidden)compare();if(!$("tab-cap").hidden)capacity();
+  chart1(a);chart2(a);chart3();dispatchPanel();if(!$("tab-compare").hidden)compare();if(!$("tab-cap").hidden)capacity();
   $("foot").innerHTML=`<b>Sources.</b> Registrations: the official VAHAN dashboard (vahan.parivahan.gov.in, Ministry of Road Transport and Highways), all-India, by maker, month by month; the page loads the latest pull every time it opens. Segments follow the dashboard's own filters: two-wheelers are the three two-wheeler vehicle categories; electric two-wheelers are those with the pure-EV or battery-operated fuel types; cars are Motor Car, Motor Cab and Maxi Cab; commercial are goods carriers, articulated vehicles and buses; three-wheelers are the three three-wheeler categories. Recent months are restated upward as late registrations sync, so the current month is conservative. Dispatches: domestic sales from each company's monthly sales filing on NSE, Apr 2025 onward. Honda, Kia, Toyota, Suzuki Motorcycle and TVS three-wheelers are left out of the dispatch charts; their registrations still appear. Mahindra commercial dispatches are its LCV lines (under 2T and 2-3.5T). <b>Capacity.</b> Capacity figures and the constraint statements are taken from each company\'s annual report, investor presentation or earnings-call transcript filed on NSE; the table lists the document, filing date and PDF page for every one. They are management statements and differ in what they count, so treat utilisation as a guide. Output is total dispatches or production from NSE sales filings; Vahan registrations stand in for Ather and Ola Electric. <b>Dispatch to retail ratio.</b> Domestic dispatches divided by registrations over three months; above 1.0 dealers received more than customers registered. Exports are shown in the dispatch chart and left out of the ratio. Tata Motors figures before Oct 2025 are the passenger-vehicle line of the pre-demerger company. The seasonality, YoY and December sections are written around the latest month as the month in progress.`;
 }
 
@@ -288,13 +281,11 @@ function kpis(a,raw,c){
   const festNow=a[N-1]+pj,festLy=a[N-13]+ly1,fy=festNow/festLy-1;
   const w3=(a[N]+a[N-1]+a[N-2])/(a[N-12]+a[N-13]+a[N-14])-1;
   const r12=k=>{let s=0;for(let j=0;j<12;j++)s+=a[k-j];return s};const r12y=r12(N)/r12(N-12)-1;
-  const decLy=a[ix(LY-1,12)],decNow=decLy*(1+c.gro);
   $("kpis").innerHTML=[
    [mlab(N)+(MTD_DAYS<NOVD?" projected":""),fmt(pj),`<span class="${cls(pj/ly1-1)}">${pct((pj/ly1-1)*100)}</span> YoY · ${MTD_DAYS<NOVD?"MTD "+fmt(mtd):"full month"}`],
    ["Last two months combined",fmt(festNow),`<span class="${cls(fy)}">${pct(fy*100)}</span> vs ${fmt(festLy)} a year ago`],
    ["3-month trailing YoY",pct(w3*100),"smooths the Diwali shift"],
-   ["Rolling 12 months",fmt(r12(N)),`<span class="${cls(r12y)}">${pct(r12y*100)}</span> YoY`],
-   ["Dec-"+String(LY).slice(2)+" at "+pct(c.gro*100,0),fmt(decNow),`Dec-${String(LY-1).slice(2)} base ${fmt(decLy)}`]
+   ["Rolling 12 months",fmt(r12(N)),`<span class="${cls(r12y)}">${pct(r12y*100)}</span> YoY`]
   ].concat(partVal()!=null?[[partLabel()+" so far",fmt(partVal()),`${PARTIAL.days_done} of ${PARTIAL.days_in_month} days · no projection before day 10`]]:[]).map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="d">${k[2]}</div></div>`).join("");
 }
 
@@ -352,23 +343,6 @@ function chart3(){
   $("r3").innerHTML=`<b>${nm||SEGS[st.seg]}:</b> <b>${fmt(sr[last])}</b> over 12 months, <b>${pct(g12*100)}</b> YoY. Each bar sums the 12 months ending that month; the last includes the projected month.`;
 }
 
-// 4. december base
-function chart4(a,c){
-  const dY=[LY-4,LY-3,LY-2,LY-1].filter(y=>ix(y,12)>=0),decs=dY.map(y=>a[ix(y,12)]),base=decs[decs.length-1];
-  const yo=[null,...decs.slice(1).map((v,i)=>(v/decs[i]-1)*100)];
-  const sc=[-8,0,8].map(d=>({y:c.gro*100+d,v:base*(1+c.gro+d/100)}));
-  const vals=[...decs,null,...sc.map(s=>s.v)],yy=[...yo,null,...sc.map(s=>s.y)];
-  const L=[...dY.map(y=>"Dec "+String(y).slice(2)),"","Bear","Base","Bull"];
-  const bg=[...decs.map((_,i)=>i===decs.length-1?"#2a78d6":i===decs.length-2?"#898781":"#b9b8b0"),"transparent","#eb683499","#eb6834","#eb683499"];
-  // December of the current year, if it has started: shown as it stands, never projected from a few days
-  const pv=PARTIAL&&PARTIAL.month===`${LY}-12`?partVal():null,pidx=pv!=null?vals.length+1:-1;
-  if(pv!=null){vals.push(null,pv);yy.push(null,null);L.push("","Dec "+String(LY).slice(2)+" so far");bg.push("transparent","#2a78d666")}
-  const lab={id:"lab",afterDatasetsDraw(ch){const cx=ch.ctx;ch.getDatasetMeta(0).data.forEach((b,i)=>{if(vals[i]==null)return;cx.save();cx.textAlign="center";cx.fillStyle=T.fg;cx.font="600 12px Inter, sans-serif";cx.fillText(fmt(vals[i]),b.x,b.y-28);pill(cx,i===pidx?`${PARTIAL.days_done} of ${PARTIAL.days_in_month} days`:yy[i]==null?"base year":pct(yy[i],0)+" YoY",b.x,b.y-6,i===pidx||yy[i]==null?"#898781":yy[i]>=0?POS:NEG);cx.restore()})}};
-  const ref={id:"ref",afterDatasetsDraw(ch){const y=ch.scales.y.getPixelForValue(base),ar=ch.chartArea,cx=ch.ctx;cx.save();cx.setLineDash([4,4]);cx.strokeStyle="#2a78d6";cx.lineWidth=1;cx.beginPath();cx.moveTo(ar.left,y);cx.lineTo(ar.right,y);cx.stroke();cx.setLineDash([]);cx.fillStyle="#2a78d6";cx.font="500 11px Inter, sans-serif";cx.textAlign="left";cx.textAlign="center";cx.fillText("Dec-"+String(LY-1).slice(2)+" base "+fmt(base),ch.scales.x.getPixelForValue(decs.length),y-5);cx.restore()}};
-  mk("d",{type:"bar",data:{labels:L,datasets:[{data:vals,backgroundColor:bg,borderRadius:3,maxBarThickness:64}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:8}},plugins:{legend:{display:false},tooltip:{filter:x=>x.parsed.y!=null,callbacks:{label:x=>" "+fl(x.parsed.y),afterLabel:x=>yy[x.dataIndex]==null?"":" YoY "+pct(yy[x.dataIndex])}}},scales:{x:axx({autoSkip:false}),y:ax({beginAtZero:true,suggestedMax:Math.max(...vals.filter(v=>v))*1.28,ticks:{color:T.t,maxTicksLimit:6,callback:v=>fmt(v)}})}},plugins:[ref,lab]});
-  const N=a.length-1,fest=a[N-1]+a[N],rat=decs.map((v,i)=>v/(a[ix(dY[i],10)]+a[ix(dY[i],11)]));
-  $("r4").innerHTML=`Dec-${String(LY-1).slice(2)} base <b>${fmt(base)}</b>, ${pct(yo[yo.length-1],0)} on the year before. December has run at ${(Math.min(...rat)*100).toFixed(0)}-${(Math.max(...rat)*100).toFixed(0)}% of Oct+Nov; ${pct(c.gro*100,0)} implies <b>${(base*(1+c.gro)/fest*100).toFixed(0)}%</b> this year.`;
-}
 
 
 // Dispatches: one company at a time (or the listed companies together), domestic and exports layered, with a toggle
@@ -613,7 +587,7 @@ window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(TABS
 
 async function boot(){
   try{await loadData()}catch(e){$("asof").textContent="Could not load the data files: "+e.message;$("liveDot").style.background="#e34948";return}
-  $("liveDot").style.background="#1baf7a";initCtl();initCmp();setGroDefault();if(TABS[location.hash.slice(1)])showTab(location.hash.slice(1),false);go()
+  $("liveDot").style.background="#1baf7a";initCtl();initCmp();if(TABS[location.hash.slice(1)])showTab(location.hash.slice(1),false);go()
 }
 function go(){if(window.Chart)render();else setTimeout(go,50)}
 boot();
