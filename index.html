@@ -165,6 +165,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
    <h3 id="g2t">Year on year</h3>
    <div class="cv" style="height:220px"><canvas id="g2" role="img" aria-label="Dispatch growth year on year"></canvas></div>
    <p class="read" id="r7"></p>
+   <h3 id="g3t">Dispatch to retail ratio</h3>
+   <div class="cv" style="height:240px"><canvas id="g3" role="img" aria-label="Domestic dispatches divided by registrations, three month"></canvas></div>
+   <p class="read" id="r8"></p>
   </div>
  </div>
  </div>
@@ -277,7 +280,7 @@ function render(){
   kpis(a,raw,c);
   $("cav").innerHTML=st.seg==="E2W"?`<b>Electric two-wheelers.</b> Registrations are battery-electric two-wheelers (pure EV and battery-operated fuel types) from the official VAHAN dashboard, month by month, by maker. Dispatch charts are not loaded for this segment yet, because several makers (Bajaj, Ola) do not report electric dispatches separately.`:`<b>Domestic only.</b> Dispatch bars exclude exports and are set against Vahan retail registrations, so the comparison is like for like. Export share of total dispatches: ${EXPORTS[st.seg]}.`;
   chart1(a);chart2(a);chart3();chart4(a,c);dispatchPanel();if(!$("tab-compare").hidden)compare();if(!$("tab-cap").hidden)capacity();
-  $("foot").innerHTML=`<b>Sources.</b> Registrations: the official VAHAN dashboard (vahan.parivahan.gov.in, Ministry of Road Transport and Highways), all-India, by maker, month by month; the page loads the latest pull every time it opens. Segments follow the dashboard's own filters: two-wheelers are the three two-wheeler vehicle categories; electric two-wheelers are those with the pure-EV or battery-operated fuel types; cars are Motor Car, Motor Cab and Maxi Cab; commercial are goods carriers, articulated vehicles and buses; three-wheelers are the three three-wheeler categories. Recent months are restated upward as late registrations sync, so the current month is conservative. Dispatches: domestic sales from each company's monthly sales filing on NSE, Apr 2025 onward. Honda, Kia, Toyota, Suzuki Motorcycle and TVS three-wheelers are left out of the dispatch charts; their registrations still appear. Mahindra commercial dispatches are its LCV lines (under 2T and 2-3.5T). <b>Capacity.</b> Capacity figures and the constraint statements are taken from each company\'s annual report, investor presentation or earnings-call transcript filed on NSE; the table lists the document, filing date and PDF page for every one. They are management statements and differ in what they count, so treat utilisation as a guide. Output is total dispatches or production from NSE sales filings; Vahan registrations stand in for Ather and Ola Electric. <b>Reading the stock chart.</b> It is a running sum of domestic dispatches minus registrations from an assumed opening stock, so definitional gaps accumulate: read the swings and direction more than the level. High and low flags compare each month with the trailing six-month average. Tata Motors figures before Oct 2025 are the passenger-vehicle line of the pre-demerger company. The seasonality, YoY and December sections are written around the latest month as the month in progress.`;
+  $("foot").innerHTML=`<b>Sources.</b> Registrations: the official VAHAN dashboard (vahan.parivahan.gov.in, Ministry of Road Transport and Highways), all-India, by maker, month by month; the page loads the latest pull every time it opens. Segments follow the dashboard's own filters: two-wheelers are the three two-wheeler vehicle categories; electric two-wheelers are those with the pure-EV or battery-operated fuel types; cars are Motor Car, Motor Cab and Maxi Cab; commercial are goods carriers, articulated vehicles and buses; three-wheelers are the three three-wheeler categories. Recent months are restated upward as late registrations sync, so the current month is conservative. Dispatches: domestic sales from each company's monthly sales filing on NSE, Apr 2025 onward. Honda, Kia, Toyota, Suzuki Motorcycle and TVS three-wheelers are left out of the dispatch charts; their registrations still appear. Mahindra commercial dispatches are its LCV lines (under 2T and 2-3.5T). <b>Capacity.</b> Capacity figures and the constraint statements are taken from each company\'s annual report, investor presentation or earnings-call transcript filed on NSE; the table lists the document, filing date and PDF page for every one. They are management statements and differ in what they count, so treat utilisation as a guide. Output is total dispatches or production from NSE sales filings; Vahan registrations stand in for Ather and Ola Electric. <b>Dispatch to retail ratio.</b> Domestic dispatches divided by registrations over three months; above 1.0 dealers received more than customers registered. Exports are shown in the dispatch chart and left out of the ratio. Tata Motors figures before Oct 2025 are the passenger-vehicle line of the pre-demerger company. The seasonality, YoY and December sections are written around the latest month as the month in progress.`;
 }
 
 function kpis(a,raw,c){
@@ -374,7 +377,7 @@ document.querySelectorAll("#dmode button").forEach(b=>b.onclick=()=>{st.dmode=b.
 function dispatchPanel(){
   const D0=DISP[st.seg];
   document.querySelectorAll("#dmode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===st.dmode));
-  if(!D0){["g1","g2"].forEach(kill);$("lg7").innerHTML="";$("dnote").textContent="";$("t7").textContent="";$("r7").textContent="No dispatch series is loaded for this segment yet.";return}
+  if(!D0){["g1","g2","g3"].forEach(kill);$("lg7").innerHTML="";$("dnote").textContent="";$("t7").textContent="";$("r7").textContent="No dispatch series is loaded for this segment yet.";$("r8").textContent="";$("g3t").textContent="";return}
   const names=Object.keys(D0),n=DM.length,lab=DM.map(m=>{const [y,mo]=m.split("-");return MN[mo-1]+" "+y.slice(2)});
   const sel=st.oem!=="All"&&D0[st.oem]?st.oem:null;
   const EX=(EXPD&&EXPD.EXP&&EXPD.EXP[st.seg])||{};
@@ -422,6 +425,21 @@ function dispatchPanel(){
   if(ma[last]!=null&&ma[last-3]!=null)txt+=`. The 3-month average is ${fmt(ma[last])}, ${ma[last]>=ma[last-3]?"up":"down"} ${Math.abs((ma[last]/ma[last-3]-1)*100).toFixed(0)}% on three months ago`;
   if(dShow&&xShow&&dShow.data[last]!=null&&xShow.data[last]!=null)txt+=`. Exports are ${(xShow.data[last]/tot[last]*100).toFixed(0)}% of the month`;
   $("r7").innerHTML=txt+".";
+  ratioPanel(D0,names,sel,lab);
+}
+// domestic dispatches divided by registrations over three months: above 1 dealers are being stocked, below 1 they are selling down
+function ratioPanel(D0,names,sel,lab){
+  const who=sel?[sel]:names,n=DM.length;
+  const disp=lab.map((_,i)=>who.reduce((t,nm)=>t+D0[nm].d[i],0));
+  const reg=lab.map((_,i)=>who.reduce((t,nm)=>t+DATA[st.seg][D0[nm].v][M.indexOf(DM[i])],0));
+  const idx=[],r=[],d3=[],g3=[];
+  for(let i=2;i<n;i++){const dd=disp[i]+disp[i-1]+disp[i-2],rr=reg[i]+reg[i-1]+reg[i-2];idx.push(i);r.push(dd/rr);d3.push(dd);g3.push(rr)}
+  $("g3t").textContent=`Dispatch to retail ratio, ${sel||"listed companies"}: domestic dispatches divided by registrations, three months at a time`;
+  const lo=Math.min(0.6,Math.floor(Math.min(...r)*10)/10-0.05),hi=Math.max(1.4,Math.ceil(Math.max(...r)*10)/10+0.05);
+  const refl={id:"ref1",afterDraw(ch){const y=ch.scales.y.getPixelForValue(1),a=ch.chartArea,c=ch.ctx;c.save();c.strokeStyle=T.fg;c.setLineDash([4,4]);c.beginPath();c.moveTo(a.left,y);c.lineTo(a.right,y);c.stroke();c.setLineDash([]);c.fillStyle=T.t;c.font="500 10.5px Inter, sans-serif";c.textAlign="left";c.fillText("1.0 = dealers receive what customers register",a.left+6,y-5);c.restore()}};
+  mk("g3",{type:"line",data:{labels:idx.map(i=>lab[i]),datasets:[{data:r,borderColor:T.fg,borderWidth:2.4,pointRadius:3,pointBackgroundColor:T.fg,tension:.2,fill:{target:{value:1},above:"rgba(235,104,52,0.22)",below:"rgba(42,120,214,0.22)"}}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:8}},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>` Ratio ${x.parsed.y.toFixed(2)}`,afterLabel:x=>[` Dispatched, 3 months: ${fl(d3[x.dataIndex])}`,` Registered, 3 months: ${fl(g3[x.dataIndex])}`,x.parsed.y>=1?" Dealers were stocked":" Dealers sold down stock"]}}},scales:{x:axr(),y:ax({min:lo,max:hi,ticks:{color:T.t,maxTicksLimit:7,callback:v=>v.toFixed(1)}})}},plugins:[refl]});
+  const k=r.length-1,w=r[k]>=1?"more":"less",pc=Math.abs(r[k]-1)*100;
+  $("r8").innerHTML=`<b>${sel||"Listed companies"}:</b> ratio <b>${r[k].toFixed(2)}</b> over the last three months. Dealers received ${pc.toFixed(0)}% ${w} than customers registered (${fmt(d3[k])} dispatched against ${fmt(g3[k])} registered). Orange means stocking, blue means selling down. Both figures are domestic; exports are left out.`;
 }
 
 // capacity versus output: official capacity statements (data/capacity.json) against monthly output (data/output.json)
