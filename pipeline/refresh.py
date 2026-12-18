@@ -448,7 +448,7 @@ class Portal:
     def __init__(self):
         cj = http.cookiejar.CookieJar()
         self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
-        page = self.op.open(urllib.request.Request(PORTAL, headers={"User-Agent": UA}), timeout=25).read().decode()
+        page = self.op.open(urllib.request.Request(PORTAL, headers={"User-Agent": UA}), timeout=60).read().decode()
         self.vs = re.search(r'name="javax.faces.ViewState"[^>]*value="([^"]+)"', page).group(1)
         btns = re.findall(r"PrimeFaces\.ab\(\{s:&quot;(j_idt\d+)&quot;,f:&quot;masterLayout_formlogin&quot;,u:&quot;([^&]*)&quot;", page)
         self.btn_all = next((b for b, u in btns if "groupingTable" in u), None)       # the top Refresh: builds the table
@@ -489,6 +489,19 @@ def portal_rows(r):
         if len(c) >= 4 and c[0].isdigit():
             out.append((c[1], [int(x.replace(",", "")) for x in c[2:-1]]))
     return out
+
+
+def with_retry(fn, *a, tries=4):
+    """The portal sometimes stalls on a request for a minute; each segment and year is retried on its own, so one stall
+    no longer throws away the segments that already came back."""
+    for k in range(tries):
+        try:
+            return fn(*a)
+        except Exception as ex:
+            if k == tries - 1:
+                raise
+            print(f"  retrying after {type(ex).__name__} ({k + 1} of {tries - 1})", flush=True)
+            time.sleep(20 * (k + 1))
 
 
 def portal_year(year, cats=(), classes=(), fuels=()):
@@ -540,7 +553,7 @@ def cmd_portal(args):
         for k in ["T"] + names:
             series[seg].setdefault(k, {})
         for y in years:
-            rows = portal_year(y, cfg.get("cats", ()), cfg.get("classes", ()), cfg.get("fuels", ()))
+            rows = with_retry(portal_year, y, cfg.get("cats", ()), cfg.get("classes", ()), cfg.get("fuels", ()))
             n = len(next(iter(rows.values()), []))
             agg = {k: [0] * n for k in names}
             total = [0] * n
